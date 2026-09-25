@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>MotionToolkit</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <main id="app">
+        <details class="tool" data-tool="client">
+            <summary>Client Essentials</summary>
+            <div class="tool-body">
+                <select id="client-select" aria-label="Client"></select>
+                <div id="client-buttons" class="stack"></div>
+            </div>
+        </details>
+
+        <details class="tool" data-tool="expression">
+            <summary>Expression</summary>
+            <div class="tool-body">
+                <button data-cmd="expression.linkTextSource">Link Text Source</button>
+                <button data-cmd="expression.centerTextAnchor">Center Text Anchor</button>
+                <button data-cmd="expression.avoidDescenders">Avoid Text Descenders</button>
+                <button data-cmd="expression.fitToComp">Fit To Comp</button>
+                <button data-cmd="expression.adaptiveFootage">Adaptive Footage</button>
+
+                <div class="field-label">Auto Scale</div>
+                <div class="row">
+                    <button data-cmd="expression.autoScale" data-args='["max"]' title="Cover: scale until the comp is filled">Max</button>
+                    <button data-cmd="expression.autoScale" data-args='["min"]' title="Contain: scale until the content fits">Min</button>
+                </div>
+
+                <div class="field-label">Duplicate Comp <span class="hint">(selected in Project panel)</span></div>
+                <div class="row">
+                    <input id="dup-width" type="number" min="4" max="30000" placeholder="Width" aria-label="Width">
+                    <span class="times">&times;</span>
+                    <input id="dup-height" type="number" min="4" max="30000" placeholder="Height" aria-label="Height">
+                    <button id="dup-get" class="icon-btn" title="Read size from selected comp" aria-label="Read size from selected comp">&#8635;</button>
+                </div>
+                <div class="row">
+                    <button class="dup-run" data-method="max" title="Duplicate, then Auto Scale (Max): cover the new frame">Duplicate (Max)</button>
+                    <button class="dup-run" data-method="min" title="Duplicate, then Auto Scale (Min): fit content inside the new frame">Duplicate (Min)</button>
+                </div>
+            </div>
+        </details>
+
+        <details class="tool" data-tool="findReplace">
+            <summary>Find &amp; Replace Expressions</summary>
+            <div class="tool-body">
+                <input id="fr-find" type="text" placeholder="Find text" aria-label="Find text" spellcheck="false">
+                <input id="fr-replace" type="text" placeholder="Replace with" aria-label="Replace with" spellcheck="false">
+                <label class="check"><input id="fr-remove" type="checkbox"> Remove expressions instead</label>
+                <div class="grid-2">
+                    <button class="fr-btn" data-scope="all">All Comps</button>
+                    <button class="fr-btn" data-scope="active">Active Comp</button>
+                    <button class="fr-btn" data-scope="layers">Selected Layers</button>
+                    <button class="fr-btn" data-scope="properties">Selected Properties</button>
+                </div>
+            </div>
+        </details>
+
+        <details class="tool" data-tool="renamer">
+            <summary>Find &amp; Replace Item Names</summary>
+            <div class="tool-body">
+                <p class="note">Each line in Find pairs with the same line in Replace with. Use <code>*</code> and <code>?</code> in Find as wildcards.</p>
+                <div class="grid-2">
+                    <label>
+                        <div class="field-label">Find</div>
+                        <textarea id="rn-find" rows="2" wrap="off" spellcheck="false" placeholder="_v01&#10;16x9"></textarea>
+                    </label>
+                    <label>
+                        <div class="field-label">Replace with</div>
+                        <textarea id="rn-replace" rows="2" wrap="off" spellcheck="false" placeholder="_v02&#10;9x16"></textarea>
+                    </label>
+                </div>
+                <label class="check"><input id="rn-case" type="checkbox" checked> Match case</label>
+                <div class="row">
+                    <button id="rn-preview">Preview</button>
+                    <button id="rn-rename" class="primary">Rename</button>
+                </div>
+                <pre id="rn-output" class="output" hidden></pre>
+            </div>
+        </details>
+
+        <details class="tool" data-tool="ocd">
+            <summary>OCD</summary>
+            <div class="tool-body">
+                <p class="note">Consolidates footage, removes unused footage and sorts the project into standard folders.</p>
+                <button data-cmd="ocd.run" data-args="[false]">Organize Project</button>
+                <button id="ocd-reduce" class="danger" title="Keeps the selected Project items and their dependencies, removes everything else">Reduce to Selection + Organize</button>
+            </div>
+        </details>
+
+        <details class="tool" data-tool="presets">
+            <summary>Presets</summary>
+            <div class="tool-body">
+                <p class="note">Adds the effect stack to every layer in the active comp.</p>
+                <button data-cmd="presets.apply" data-args='["colorCorrection"]'>Color Correction</button>
+                <button data-cmd="presets.apply" data-args='["compositing3D"]'>3D Compositing</button>
+                <button data-cmd="presets.apply" data-args='["greenScreen"]'>Green Screen Keying</button>
+            </div>
+        </details>
+
+        <details class="tool" data-tool="replaceItems">
+            <summary>Replace Items</summary>
+            <div class="tool-body">
+                <button id="ri-set">Set Original Item</button>
+                <div class="field-label">Original: <span id="ri-original" class="value">none</span></div>
+                <button data-cmd="replaceItems.replaceDuplicates">Replace Duplicates</button>
+            </div>
+        </details>
+
+        <details class="tool" data-tool="reset">
+            <summary>Reset</summary>
+            <div class="tool-body">
+                <button data-cmd="reset.timecodes" title="All comps in the project">Timecode 00:00:00:00</button>
+                <button data-cmd="reset.textStyle" title="All text layers in the active comp">Normalize Text Style</button>
+                <button data-cmd="reset.scale" title="All layers in the active comp">Scale &times; 1.00</button>
+            </div>
+        </details>
+    </main>
+
+    <footer class="footer">
+        <div id="status" class="status" role="status" aria-live="polite" title="Click to dismiss"></div>
+        <span id="version" class="version"></span>
+    </footer>
+
+    <script src="js/cep.js"></script>
+    <script src="js/config.js"></script>
+    <script src="js/main.js"></script>
+</body>
+</html>
