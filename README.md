@@ -1,8 +1,9 @@
 # MotionToolkit (After Effects extension)
 
-A dockable CEP panel that combines the MotionToolkit launcher and every tool it opened:
+A dockable CEP panel that combines the MotionToolkit launcher and every tool it opened. The
+original standalone scripts (and the launcher) are kept in [`../_archive/`](../_archive/):
 
-| Section | Ported from |
+| Section | Ported from `_archive/` |
 | --- | --- |
 | Client Essentials | `ClientEssentials_v3.2.jsx` (folders now in `js/config.js`) |
 | Expression | `Expression_v5.5.6.jsx` |
