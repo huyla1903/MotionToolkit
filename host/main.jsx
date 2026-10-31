@@ -13,10 +13,9 @@ $.global.MT = {};
 (function (MT) {
     var MODULES = [
         "util.jsx",
-        "clientEssentials.jsx",
         "expression.jsx",
         "findReplaceExpressions.jsx",
-        "ocd.jsx",
+        "cleanup.jsx",
         "presets.jsx",
         "replaceItems.jsx",
         "reset.jsx",

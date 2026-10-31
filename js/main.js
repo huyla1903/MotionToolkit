@@ -7,6 +7,7 @@
 
     var STORAGE_KEY = "motiontoolkit.ui";
     var statusEl = document.getElementById("status");
+    var statusClose = document.getElementById("status-close");
     var uiState = loadState();
 
     // ---------------------------------------------------------------- helpers
@@ -34,6 +35,11 @@
     function setStatus(message, kind) {
         statusEl.textContent = message || "";
         statusEl.className = "status" + (kind ? " is-" + kind : "");
+        statusClose.hidden = !message || kind === "busy";
+    }
+
+    function each(selector, root, fn) {
+        Array.prototype.forEach.call((root || document).querySelectorAll(selector), fn);
     }
 
     var LS = String.fromCharCode(0x2028);
@@ -65,7 +71,7 @@
         }
 
         button.disabled = true;
-        setStatus("Working…", "busy");
+        setStatus("Working", "busy");
 
         return callHost(command, args).then(function (res) {
             button.disabled = false;
@@ -124,19 +130,121 @@
         document.documentElement.setAttribute("data-theme", luminance > 0.55 ? "light" : "dark");
     }
 
-    // ---------------------------------------------------------------- sections
+    // ---------------------------------------------------------------- navigation
 
-    function initSections() {
-        var open = uiState.open || { expression: true };
+    // One button per value in `list` (attribute `attr`); clicking or arrow keys select one.
+    // onShow(value) draws the matching content. Starts on `initial`, or the first button.
+    function bindTablist(list, attr, initial, onShow) {
+        var buttons = Array.prototype.slice.call(list.querySelectorAll("[" + attr + "]"));
+        var count = list.querySelector(".count");
 
-        Array.prototype.forEach.call(document.querySelectorAll("details.tool"), function (el) {
-            var key = el.getAttribute("data-tool");
-            el.open = !!open[key];
-            el.addEventListener("toggle", function () {
-                open[key] = el.open;
-                uiState.open = open;
+        function show(value, focus) {
+            buttons.forEach(function (btn, i) {
+                var active = btn.getAttribute(attr) === value;
+                btn.classList.toggle("is-active", active);
+                btn.setAttribute("aria-selected", active ? "true" : "false");
+                btn.tabIndex = active ? 0 : -1;
+                if (active) {
+                    if (focus) {
+                        btn.focus();
+                    }
+                    if (count) {
+                        count.textContent = (i + 1) + "/" + buttons.length;
+                    }
+                }
+            });
+            onShow(value);
+        }
+
+        buttons.forEach(function (btn) {
+            btn.addEventListener("click", function () {
+                show(btn.getAttribute(attr));
+            });
+        });
+
+        list.addEventListener("keydown", function (e) {
+            var keys = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 };
+            var current = buttons.indexOf(document.activeElement);
+            var next;
+            if (current < 0) {
+                return;
+            }
+            if (keys[e.key]) {
+                next = (current + keys[e.key] + buttons.length) % buttons.length;
+            } else if (e.key === "Home") {
+                next = 0;
+            } else if (e.key === "End") {
+                next = buttons.length - 1;
+            } else {
+                return;
+            }
+            e.preventDefault();
+            show(buttons[next].getAttribute(attr), true);
+        });
+
+        var valid = buttons.some(function (btn) {
+            return btn.getAttribute(attr) === initial;
+        });
+        if (buttons.length) {
+            show(valid ? initial : buttons[0].getAttribute(attr));
+        }
+    }
+
+    // Shows the element in `panels` whose `attr` matches value, hides the rest.
+    function showPanel(panels, attr, value) {
+        Array.prototype.forEach.call(panels, function (panel) {
+            panel.classList.toggle("is-active", panel.getAttribute(attr) === value);
+        });
+    }
+
+    function initTabs() {
+        var panels = document.querySelectorAll(".tab-panel");
+        bindTablist(document.querySelector(".rail"), "data-tab", uiState.tab, function (tab) {
+            showPanel(panels, "data-tab", tab);
+            uiState.tab = tab;
+            saveState();
+        });
+    }
+
+    // Pill sub-tabs inside a tab (Find: Expressions / Names).
+    function initSubTabs() {
+        var sub = uiState.sub || {};
+        each(".tab-panel", null, function (tabPanel) {
+            var list = tabPanel.querySelector(".segments");
+            var tab = tabPanel.getAttribute("data-tab");
+            var panels = tabPanel.querySelectorAll(".sub-panel");
+            if (!list || !panels.length) {
+                return;
+            }
+            bindTablist(list, "data-sub", sub[tab], function (value) {
+                showPanel(panels, "data-sub", value);
+                sub[tab] = value;
+                uiState.sub = sub;
                 saveState();
             });
+        });
+    }
+
+    // Section titles with a .fold button fold their section; remembered per section.
+    function initFolds() {
+        var folded = uiState.folded || {};
+        each(".section[data-section]", null, function (section) {
+            var key = section.getAttribute("data-section");
+            var btn = section.querySelector(".fold");
+
+            function apply() {
+                section.classList.toggle("is-folded", !!folded[key]);
+                btn.setAttribute("aria-expanded", folded[key] ? "false" : "true");
+                btn.title = (folded[key] ? "Unfold " : "Fold ") + btn.textContent;
+            }
+
+            btn.addEventListener("click", function () {
+                folded[key] = !folded[key];
+                uiState.folded = folded;
+                saveState();
+                apply();
+            });
+            apply();
         });
     }
 
@@ -148,41 +256,6 @@
                 run(btn, btn.getAttribute("data-cmd"), args);
             });
         });
-    }
-
-    function initClientEssentials() {
-        var select = $("client-select");
-        var buttons = $("client-buttons");
-        var clients = (window.MT_CONFIG && window.MT_CONFIG.clients) || {};
-
-        select.appendChild(new Option("Choose client…", ""));
-        Object.keys(clients).forEach(function (name) {
-            select.appendChild(new Option(name, name));
-        });
-
-        function render(name) {
-            buttons.innerHTML = "";
-            (clients[name] || []).forEach(function (entry) {
-                var btn = document.createElement("button");
-                btn.textContent = entry.label;
-                btn.title = entry.path;
-                btn.addEventListener("click", function () {
-                    run(btn, "clientEssentials.openFolder", [entry.path]);
-                });
-                buttons.appendChild(btn);
-            });
-        }
-
-        select.addEventListener("change", function () {
-            uiState.client = select.value;
-            saveState();
-            render(select.value);
-        });
-
-        if (uiState.client && clients[uiState.client]) {
-            select.value = uiState.client;
-            render(uiState.client);
-        }
     }
 
     function initDuplicateComp() {
@@ -217,11 +290,14 @@
         var findInput = $("fr-find");
         var replaceInput = $("fr-replace");
         var removeBox = $("fr-remove");
+        var errorsOnlyBox = $("fr-errors-only");
 
         function updateMode() {
             var remove = removeBox.checked;
             findInput.disabled = remove;
             replaceInput.disabled = remove;
+            errorsOnlyBox.disabled = !remove;
+            errorsOnlyBox.parentNode.classList.toggle("disabled", !remove);
         }
 
         removeBox.addEventListener("change", updateMode);
@@ -233,17 +309,29 @@
                     btn.getAttribute("data-scope"),
                     findInput.value,
                     replaceInput.value,
-                    removeBox.checked
+                    removeBox.checked,
+                    errorsOnlyBox.checked
                 ]);
             });
         });
     }
 
     // Destructive action: first click arms the button, second click within 4s runs it.
-    function initOcd() {
-        var btn = $("ocd-reduce");
+    function initCleanup() {
+        var btn = $("cleanup-reduce");
+        var keepBox = $("cleanup-keep");
         var label = btn.textContent;
         var timer = null;
+
+        keepBox.checked = uiState.cleanupKeepSelection === true;
+        keepBox.addEventListener("change", function () {
+            uiState.cleanupKeepSelection = keepBox.checked;
+            saveState();
+        });
+
+        $("cleanup-organize").addEventListener("click", function () {
+            run(this, "cleanup.run", [false, keepBox.checked]);
+        });
 
         function disarm() {
             clearTimeout(timer);
@@ -255,12 +343,13 @@
         btn.addEventListener("click", function () {
             if (!timer) {
                 btn.classList.add("is-armed");
-                btn.textContent = "Click again to remove unselected items";
+                btn.textContent = "Click again to confirm";
+                setStatus("Click again within 4s to remove every unselected Project item.", "warn");
                 timer = setTimeout(disarm, 4000);
                 return;
             }
             disarm();
-            run(btn, "ocd.run", [true]);
+            run(btn, "cleanup.run", [true, keepBox.checked]);
         });
     }
 
@@ -309,19 +398,20 @@
 
     // ---------------------------------------------------------------- start
 
-    statusEl.addEventListener("click", function () {
+    statusClose.addEventListener("click", function () {
         setStatus("");
     });
 
     applyTheme();
     CEP.onThemeChange(applyTheme);
     showVersion();
-    initSections();
+    initTabs();
+    initSubTabs();
+    initFolds();
     initCommandButtons();
-    initClientEssentials();
     initDuplicateComp();
     initFindReplace();
-    initOcd();
+    initCleanup();
     initReplaceItems();
     initRenamer();
     loadHost();

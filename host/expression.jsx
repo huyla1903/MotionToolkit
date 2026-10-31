@@ -21,7 +21,22 @@
 
     var EXPR_AVOID_ANCHOR = "[0, 0];";
 
-    var EXPR_AVOID_POS = "[thisComp.width / 2, thisComp.height / 2];";
+    // Anchor stays on the first baseline. Places the x-height middle (half of an "a", estimated
+    // as 0.25 x font size above the baseline) on the comp centre: the middle line for an odd line
+    // count, the block centre for an even one. Horizontally centres the text width.
+    // Lines are counted from the text height (one line's glyphs span ~0.5-1.1 x font size, each
+    // extra line adds one leading), so lines wrapped in box text are included.
+    var EXPR_AVOID_POS = [
+        "var s = text.sourceText.style;",
+        "var fs = s.fontSize;",
+        "var lead = s.autoLeading ? fs * 1.2 : s.leading;",
+        "var r = sourceRectAtTime(time, false);",
+        "var lines = Math.max(1, Math.round((r.height - fs * 0.8) / lead) + 1);",
+        "var midY = (lines - 1) * lead / 2 - fs * 0.25;",
+        "var x = thisComp.width / 2 - (r.left + r.width / 2) * scale[0] / 100;",
+        "var y = thisComp.height / 2 - midY * scale[1] / 100;",
+        "[x, y];"
+    ].join("\n");
 
     var EXPR_FIT_SCALE = [
         "var r = sourceRectAtTime(time, false);",
@@ -296,6 +311,13 @@
 
     E.adaptiveFootage = function () {
         return applyToFirstLayer("Adaptive Footage", buildScaleExpression("max"));
+    };
+
+    // For other host modules (not a panel command): applies the Anchor Point and Position
+    // expressions used by Fit To Comp and Adaptive Footage, keeping the layer centred in the comp.
+    E.setCentered = function (layer) {
+        setTransformExpression(layer, "Anchor Point", EXPR_CENTER_ANCHOR);
+        setTransformExpression(layer, "Position", EXPR_CENTER_POS);
     };
 
     E.autoScale = function (method) {

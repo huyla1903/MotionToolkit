@@ -1,12 +1,13 @@
 /*
-@title        OCD (host)
-@about        Reduces and organizes an After Effects project into standard folders.
+@title        Cleanup (host)
+@about        Reduces and organizes an After Effects project into standard folders. With
+              `keepSelection`, the selected items and folders (and everything inside them) stay untouched.
               Ported from OCD_v3.2.jsx. The Yes/No confirm is replaced by the `reduce` argument.
 */
 
 (function (MT) {
     var U = MT.util;
-    var O = MT.ocd = {};
+    var C = MT.cleanup = {};
 
     var FOLDER_RENDER_COMP = "01 Render Comp";
     var FOLDER_PRECOMP = "02 Pre-comp";
@@ -15,7 +16,13 @@
     var FOLDER_PLACEHOLDER = "Placeholder";
     var FOLDER_TEMP = "tmp";
 
-    O.run = function (reduce) {
+    // Keep selection in place, keyed by item id. Protected: the selected items and everything
+    // inside the selected folders; never moved or removed. Kept folders: the folders that contain
+    // protected items; they stay where they are, but their other contents are organized.
+    var protectedIds = {};
+    var keptFolderIds = {};
+
+    C.run = function (reduce, keepSelection) {
         if (!app.project) {
             return U.fail(U.MSG_NO_PROJECT);
         }
@@ -24,22 +31,127 @@
         if (reduce && selectedItems.length === 0) {
             return U.fail("Please select at least one item to reduce the project.");
         }
+        if (keepSelection && selectedItems.length === 0) {
+            return U.fail("Select the folders or items to keep in place, or turn off \"Keep selection in place\".");
+        }
 
-        app.beginUndoGroup("OCD");
+        app.beginUndoGroup("Project Cleanup");
         try {
             if (reduce) {
                 reduceProjectToSelectedItems(selectedItems);
             }
 
+            protectedIds = {};
+            keptFolderIds = {};
+            if (keepSelection) {
+                markKeptItems(selectedItems);
+            }
+
             app.project.consolidateFootage();
-            app.project.removeUnusedFootage();
+            if (keepSelection) {
+                removeUnusedFootageExceptProtected();
+            } else {
+                app.project.removeUnusedFootage();
+            }
             organizeProject();
         } finally {
+            protectedIds = {};
+            keptFolderIds = {};
             app.endUndoGroup();
         }
 
-        return U.ok(reduce ? "Project reduced and organized." : "Project organized.");
+        return U.ok((reduce ? "Project reduced and organized." : "Project organized.") +
+            (keepSelection ? " Selection kept in place." : ""));
     };
+
+    function markKeptItems(selectedItems) {
+        var rootId = app.project.rootFolder.id;
+        var selectedIds = {};
+        var item;
+        var folder;
+        var i;
+
+        for (i = 0; i < selectedItems.length; i++) {
+            selectedIds[selectedItems[i].id] = true;
+        }
+
+        // An item is protected when it, or any folder above it, is selected.
+        for (i = 1; i <= app.project.numItems; i++) {
+            item = app.project.item(i);
+            folder = item;
+            while (folder && folder.id !== rootId) {
+                if (selectedIds[folder.id]) {
+                    protectedIds[item.id] = true;
+                    break;
+                }
+                folder = folder.parentFolder;
+            }
+        }
+
+        for (i = 1; i <= app.project.numItems; i++) {
+            item = app.project.item(i);
+            if (!protectedIds[item.id]) {
+                continue;
+            }
+            folder = item.parentFolder;
+            while (folder && folder.id !== rootId && !protectedIds[folder.id]) {
+                keptFolderIds[folder.id] = true;
+                folder = folder.parentFolder;
+            }
+        }
+    }
+
+    function isProtected(item) {
+        return protectedIds[item.id] === true;
+    }
+
+    function isKeptFolder(item) {
+        return protectedIds[item.id] === true || keptFolderIds[item.id] === true;
+    }
+
+    function withoutProtected(items) {
+        var result = [];
+
+        for (var i = 0; i < items.length; i++) {
+            if (!isProtected(items[i])) {
+                result[result.length] = items[i];
+            }
+        }
+
+        return result;
+    }
+
+    // Same as Project > Remove Unused Footage, but leaves protected footage alone.
+    function removeUnusedFootageExceptProtected() {
+        var item;
+
+        for (var i = app.project.numItems; i >= 1; i--) {
+            item = app.project.item(i);
+            if (item instanceof FootageItem && !isProtected(item) && item.usedIn.length === 0) {
+                try {
+                    item.remove();
+                } catch (e) {
+                }
+            }
+        }
+    }
+
+    // Reuses a kept root-level folder with this name (e.g. a selected "01 Render Comp"),
+    // otherwise creates the folder.
+    function getOrAddFolder(name) {
+        var rootId = app.project.rootFolder.id;
+        var item;
+
+        for (var i = 1; i <= app.project.numItems; i++) {
+            item = app.project.item(i);
+            if (item instanceof FolderItem && item.name === name &&
+                    item.parentFolder.id === rootId && isKeptFolder(item)) {
+                return item;
+            }
+        }
+
+        return app.project.items.addFolder(name);
+    }
 
     function reduceProjectToSelectedItems(selectedItems) {
         var keepItems = collectDependencies(selectedItems);
@@ -56,18 +168,26 @@
     }
 
     function organizeProject() {
-        var renderCompFolder = app.project.items.addFolder(FOLDER_RENDER_COMP);
-        var precompFolder = app.project.items.addFolder(FOLDER_PRECOMP);
-        var footageFolder = app.project.items.addFolder(FOLDER_FOOTAGE);
-        var solidFolder = app.project.items.addFolder(FOLDER_SOLID);
+        var renderCompFolder = getOrAddFolder(FOLDER_RENDER_COMP);
+        var precompFolder = getOrAddFolder(FOLDER_PRECOMP);
+        var footageFolder = getOrAddFolder(FOLDER_FOOTAGE);
+        var solidFolder = getOrAddFolder(FOLDER_SOLID);
         var tempFolder = app.project.items.addFolder(FOLDER_TEMP);
 
-        var comps = getProjectItemsByKind("comp");
-        var precomps = getPrecomps();
-        var footage = getProjectItemsByKind("footage");
-        var solids = getSolids();
-        var placeholders = getPlaceholders();
+        var comps = withoutProtected(getProjectItemsByKind("comp"));
+        var precomps = withoutProtected(getPrecomps());
+        var footage = withoutProtected(getProjectItemsByKind("footage"));
+        var solids = withoutProtected(getSolids());
+        var placeholders = withoutProtected(getPlaceholders());
         var existingFolders = getProjectItemsByKind("folder");
+        var i;
+
+        // Kept folders stay where they are instead of going to tmp (which is deleted at the end).
+        for (i = existingFolders.length - 1; i >= 0; i--) {
+            if (isKeptFolder(existingFolders[i])) {
+                existingFolders.splice(i, 1);
+            }
+        }
 
         removeItemFromArray(existingFolders, renderCompFolder);
         removeItemFromArray(existingFolders, precompFolder);
@@ -182,7 +302,7 @@
 
         for (var i = 1; i <= app.project.numItems; i++) {
             var item = app.project.item(i);
-            if (item instanceof FootageItem && !isSolid(item)) {
+            if (item instanceof FootageItem && !isSolid(item) && !isProtected(item)) {
                 var extension = getFileExtension(item.name);
                 if (extension && !U.isInArray(extension, extensions)) {
                     extensions[extensions.length] = extension;
@@ -199,7 +319,8 @@
 
         for (var i = 1; i <= app.project.numItems; i++) {
             var item = app.project.item(i);
-            if (item instanceof FootageItem && !isSolid(item) && getFileExtension(item.name) === extension) {
+            if (item instanceof FootageItem && !isSolid(item) && !isProtected(item) &&
+                    getFileExtension(item.name) === extension) {
                 result[result.length] = item;
             }
         }

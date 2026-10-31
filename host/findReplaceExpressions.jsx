@@ -19,13 +19,37 @@
         return String(sourceText).split(searchText).join(replacementText);
     }
 
-    // options: { findText, replaceText, removeMode }
+    // Reading the value evaluates the expression, so expressionError is current even for
+    // comps that have not been viewed. Errors that only happen at other times are not caught.
+    function hasExpressionError(prop) {
+        try {
+            prop.value;
+        } catch (e) {
+        }
+
+        return prop.expressionError !== "";
+    }
+
+    // options: { findText, replaceText, removeMode, errorsOnly }
     function processProperty(prop, options) {
         try {
             if (!prop || prop.propertyType !== PropertyType.PROPERTY || !prop.canSetExpression) {
                 return 0;
             }
-            if (!prop.expressionEnabled || prop.expression === "") {
+            if (prop.expression === "") {
+                return 0;
+            }
+
+            // AE may disable an expression when it errors, so the enabled check is skipped here.
+            if (options.errorsOnly) {
+                if (!hasExpressionError(prop)) {
+                    return 0;
+                }
+                prop.expression = "";
+                return 1;
+            }
+
+            if (!prop.expressionEnabled) {
                 return 0;
             }
 
@@ -98,13 +122,16 @@
     }
 
     // scope: "all" | "active" | "layers" | "properties"
-    F.run = function (scope, findText, replaceText, removeMode) {
+    // errorsOnly (with removeMode): removes only expressions that currently have an error.
+    F.run = function (scope, findText, replaceText, removeMode, errorsOnly) {
         var options = {
             findText: String(findText),
             replaceText: String(replaceText),
-            removeMode: removeMode === true
+            removeMode: removeMode === true,
+            errorsOnly: removeMode === true && errorsOnly === true
         };
-        var actionName = options.removeMode ? "Remove Expressions" : "Find and Replace Expressions";
+        var actionName = options.errorsOnly ? "Remove Broken Expressions"
+            : options.removeMode ? "Remove Expressions" : "Find and Replace Expressions";
         var changedCount = 0;
         var comp;
         var i;
@@ -147,6 +174,10 @@
             app.beginUndoGroup(actionName + " in " + SCOPE_LABELS[scope]);
             changedCount = processComp(comp, scope === "layers", scope === "properties", options);
             app.endUndoGroup();
+        }
+
+        if (options.errorsOnly) {
+            return U.ok("Finished.\nExpressions with errors removed: " + changedCount);
         }
 
         return U.ok(options.removeMode
