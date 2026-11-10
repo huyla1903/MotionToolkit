@@ -1,7 +1,10 @@
 /*
 @title        Find and Replace in Expressions (host)
+@author       La Gia Huy
+@since        2026-10-30
+@updated      2026-10-30
 @about        Finds, replaces, or removes expressions across comps, layers, or selected properties.
-              Ported from Find and Replace in Expressions_v2.2.jsx.
+              Ported from Find and Replace in Expressions_v0.2.2.jsx.
 */
 
 (function (MT) {

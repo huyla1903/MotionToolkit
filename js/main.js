@@ -1,7 +1,11 @@
 /*
- * MotionToolkit panel logic. Every tool action calls MT.run(command, args) in
- * After Effects and shows the returned { ok, warn, message, data } in the status bar.
- */
+@title        MotionToolkit panel
+@author       La Gia Huy
+@since        2026-10-30
+@updated      2026-11-10
+@about        MotionToolkit panel logic. Every tool action calls MT.run(command, args) in
+              After Effects and shows the returned { ok, warn, message, data } in the status bar.
+*/
 (function () {
     "use strict";
 
@@ -258,30 +262,86 @@
         });
     }
 
-    function initDuplicateComp() {
-        var widthInput = $("dup-width");
-        var heightInput = $("dup-height");
+    // Comp tab: Adapt. Settings are remembered; notes from the run go to the output box.
+    function initAdapt() {
+        var sizeBoxes = Array.prototype.slice.call(document.querySelectorAll(".ad-size"));
+        var custom = $("ad-custom");
+        var swap = $("ad-swap");
+        var breaks = $("ad-breaks");
+        var margin = $("ad-margin");
+        var safe = $("ad-safe");
+        var scale916 = $("ad-scale916");
+        var output = $("ad-output");
+        var saved = uiState.adapt || {};
 
-        $("dup-get").addEventListener("click", function () {
-            run(this, "expression.getSelectedCompSize").then(function (res) {
-                if (res.ok && res.data) {
-                    widthInput.value = res.data.width;
-                    heightInput.value = res.data.height;
-                }
-            });
+        sizeBoxes.forEach(function (box) {
+            var key = box.getAttribute("data-size");
+            box.checked = saved.sizes ? saved.sizes.indexOf(key) >= 0 : true;
+        });
+        custom.value = saved.custom || "";
+        swap.checked = saved.swap !== false;
+        breaks.checked = saved.keepBreaks !== false;
+        margin.value = saved.margin !== undefined ? saved.margin : 10;
+        safe.checked = saved.safeZone !== false;
+        scale916.value = saved.textScale916 !== undefined ? saved.textScale916 : 90;
+
+        function store() {
+            uiState.adapt = {
+                sizes: sizeBoxes.filter(function (b) { return b.checked; }).map(function (b) { return b.getAttribute("data-size"); }),
+                custom: custom.value,
+                swap: swap.checked,
+                keepBreaks: breaks.checked,
+                margin: margin.value,
+                safeZone: safe.checked,
+                textScale916: scale916.value
+            };
+            saveState();
+        }
+
+        [custom, swap, breaks, margin, safe, scale916].concat(sizeBoxes).forEach(function (el) {
+            el.addEventListener("change", store);
         });
 
-        Array.prototype.forEach.call(document.querySelectorAll(".dup-run"), function (btn) {
-            btn.addEventListener("click", function () {
-                if (!widthInput.value || !heightInput.value) {
-                    setStatus("Enter a width and height (↻ reads them from the selected comp).", "error");
-                    return;
+        $("ad-run").addEventListener("click", function () {
+            var sizes = [];
+            var seen = {};
+            var re = /(\d+)\s*[xX*]\s*(\d+)/g;
+            var m;
+
+            function add(w, h) {
+                var key = w + "x" + h;
+                if (!seen[key]) {
+                    seen[key] = true;
+                    sizes.push([w, h]);
                 }
-                run(this, "expression.duplicateComp", [
-                    Number(widthInput.value),
-                    Number(heightInput.value),
-                    btn.getAttribute("data-method")
-                ]);
+            }
+
+            sizeBoxes.forEach(function (box) {
+                if (box.checked) {
+                    var parts = box.getAttribute("data-size").split("x");
+                    add(Number(parts[0]), Number(parts[1]));
+                }
+            });
+            while ((m = re.exec(custom.value)) !== null) {
+                add(Number(m[1]), Number(m[2]));
+            }
+            if (!sizes.length) {
+                setStatus("Tick a size or type a custom size (e.g. 1200x628).", "error");
+                return;
+            }
+
+            store();
+            output.hidden = true;
+            run(this, "adapt.run", [sizes, {
+                swap: swap.checked,
+                keepBreaks: breaks.checked,
+                margin: margin.value === "" ? 10 : Number(margin.value),
+                safeZone: safe.checked,
+                textScale916: scale916.value === "" ? 90 : Number(scale916.value)
+            }]).then(function (res) {
+                var lines = res.data && res.data.lines ? res.data.lines : [];
+                output.textContent = lines.join("\n");
+                output.hidden = lines.length === 0;
             });
         });
     }
@@ -409,7 +469,7 @@
     initSubTabs();
     initFolds();
     initCommandButtons();
-    initDuplicateComp();
+    initAdapt();
     initFindReplace();
     initCleanup();
     initReplaceItems();

@@ -9,7 +9,7 @@
     <div class="shell">
         <nav class="rail" role="tablist" aria-label="Tools" aria-orientation="vertical">
             <button class="rail-entry" role="tab" data-tab="project" title="Clean up the project and swap items">Project</button>
-            <button class="rail-entry" role="tab" data-tab="comp" title="Duplicate a comp at another size">Comp</button>
+            <button class="rail-entry" role="tab" data-tab="comp" title="Adapt a master comp to other sizes">Comp</button>
             <button class="rail-entry" role="tab" data-tab="layer" title="One-click actions on the active comp and its layers">Layer</button>
             <button class="rail-entry" role="tab" data-tab="find" title="Find and replace in expressions and item names">Find</button>
         </nav>
@@ -61,18 +61,28 @@
 
             <!-- Comp: one tool, so no panel around it -->
             <div class="tab-panel" data-tab="comp" role="tabpanel">
-                <section class="section plain">
-                    <h3 class="section-title">Duplicate comp <span class="hint">selected in Project panel</span></h3>
+                <section class="section plain stack">
+                    <h3 class="section-title">Adapt comp <span class="hint">masters selected in Project panel</span></h3>
+                    <div class="grid-3">
+                        <label class="check" title="Square, 1080x1080"><input class="ad-size" type="checkbox" data-size="1080x1080"> 1x1</label>
+                        <label class="check" title="Portrait, 1080x1350"><input class="ad-size" type="checkbox" data-size="1080x1350"> 4x5</label>
+                        <label class="check" title="Vertical, 1080x1920"><input class="ad-size" type="checkbox" data-size="1080x1920"> 9x16</label>
+                    </div>
+                    <input id="ad-custom" type="text" placeholder="Custom: 1200x628, 1080x1620" aria-label="Custom sizes" spellcheck="false" title="Extra sizes as WxH, separated by commas">
+                    <label class="check" title="Footage named with the master ratio (e.g. ...16x9...) is replaced by its 1x1 / 4x5 / 9x16 version, or the closest ratio"><input id="ad-swap" type="checkbox" checked> Swap ratio-named footage</label>
+                    <label class="check" title="Off: line breaks in the master text become spaces and the text box alone decides the wrapping"><input id="ad-breaks" type="checkbox" checked> Keep master line breaks</label>
+                    <label class="check" title="9x16 sizes: text wraps to the safe-zone width and stays inside the safe zone; the template is added as a locked guide layer"><input id="ad-safe" type="checkbox" checked> 9x16 safe zone</label>
                     <div class="row">
-                        <input id="dup-width" type="number" min="4" max="30000" placeholder="Width" aria-label="Width">
-                        <span class="times">&times;</span>
-                        <input id="dup-height" type="number" min="4" max="30000" placeholder="Height" aria-label="Height">
-                        <button id="dup-get" class="icon-btn" title="Read size from selected comp" aria-label="Read size from selected comp">&#8635;</button>
+                        <span class="field-label inline">Text side margin %</span>
+                        <input id="ad-margin" class="num" type="number" min="0" max="40" value="10" aria-label="Text side margin in percent" title="Other sizes: room kept free left and right of the text">
                     </div>
-                    <div class="tiles">
-                        <button class="dup-run" data-method="max" title="Duplicate, then Auto Scale (Max): cover the new frame">Duplicate (Max)</button>
-                        <button class="dup-run" data-method="min" title="Duplicate, then Auto Scale (Min): fit content inside the new frame">Duplicate (Min)</button>
+                    <div class="row">
+                        <span class="field-label inline">9x16 text scale %</span>
+                        <input id="ad-scale916" class="num" type="number" min="10" max="200" value="90" aria-label="9x16 text scale in percent" title="Text in 9x16 sizes is this percentage of the master text scale">
                     </div>
+                    <button id="ad-run" class="primary" title="Duplicate each master at every size; layers follow the master through expressions">Adapt</button>
+                    <p class="note">Override a layer's rule in its master comment: <code>adapt:cover</code>, <code>fit</code>, <code>pin TL</code>..<code>BR</code>, <code>rel</code> or <code>none</code>. Drag a layer's <em>Adapt Nudge</em> point to reframe one size. A size with the same ratio as a bigger one (or the master) gets that comp as a scaled precomp.</p>
+                    <pre id="ad-output" class="output" hidden></pre>
                 </section>
             </div>
 

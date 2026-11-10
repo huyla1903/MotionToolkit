@@ -1,8 +1,11 @@
 /*
 @title        Cleanup (host)
+@author       La Gia Huy
+@since        2026-10-30
+@updated      2026-10-30
 @about        Reduces and organizes an After Effects project into standard folders. With
               `keepSelection`, the selected items and folders (and everything inside them) stay untouched.
-              Ported from OCD_v3.2.jsx. The Yes/No confirm is replaced by the `reduce` argument.
+              Ported from OCD_v0.3.2.jsx. The Yes/No confirm is replaced by the `reduce` argument.
 */
 
 (function (MT) {

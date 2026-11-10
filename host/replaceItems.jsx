@@ -1,7 +1,10 @@
 /*
 @title        Replace Items (host)
+@author       La Gia Huy
+@since        2026-09-25
+@updated      2026-09-25
 @about        Replaces selected duplicate comps/items with a chosen original item.
-              Ported from ReplaceItems_v5.5.1.jsx. The original is remembered by item id,
+              Ported from ReplaceItems_v0.5.5.jsx. The original is remembered by item id,
               so it stays valid between panel clicks.
 */
 

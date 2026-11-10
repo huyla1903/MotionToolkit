@@ -1,8 +1,11 @@
 /*
 @title        Presets (host)
+@author       La Gia Huy
+@since        2026-10-30
+@updated      2026-10-30
 @about        Applies common effect preset stacks to the selected layers of the active composition
               (all layers when nothing is selected), or to a new adjustment shape layer.
-              Ported from Presets_v5.5.1.jsx.
+              Ported from Presets_v0.5.5.jsx.
 */
 
 (function (MT) {

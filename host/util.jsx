@@ -1,5 +1,8 @@
 /*
 @title        MotionToolkit util
+@author       La Gia Huy
+@since        2026-09-25
+@updated      2026-09-25
 @about        Shared helpers: result objects, JSON serialisation, common lookups.
 */
 

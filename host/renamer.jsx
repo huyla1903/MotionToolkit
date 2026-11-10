@@ -1,7 +1,10 @@
 /*
 @title        Find and Replace Item Names (host)
+@author       La Gia Huy
+@since        2026-09-25
+@updated      2026-09-25
 @about        Batch renames selected comps and footage items in the Project panel.
-              Ported from Find and Replace Item Names_v1.1.jsx.
+              Ported from Find and Replace Item Names_v0.1.1.jsx.
               Rules: line N of the find text pairs with line N of the replace text.
               * and ? in the find text act as wildcards.
 */

@@ -336,6 +336,12 @@ body {
     gap: 6px;
 }
 
+.grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+}
+
 /* ---- controls ---- */
 
 button {
@@ -454,6 +460,15 @@ textarea {
 .field-label {
     margin-bottom: 3px;
     color: var(--fg-3);
+}
+
+.field-label.inline {
+    flex: 1;
+    margin-bottom: 0;
+}
+
+.row > input.num {
+    flex: 0 0 64px;
 }
 
 .current {

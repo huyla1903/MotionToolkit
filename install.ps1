@@ -6,11 +6,30 @@
     1. Enables unsigned extensions (PlayerDebugMode=1 for CSXS 11-13).
     2. Links (default) or copies this folder into %APPDATA%\Adobe\CEP\extensions.
        A link means edits in this folder show up after reopening the panel.
+       A copy is always fresh: the previous install is removed first, so files from
+       older versions do not linger, and development files are left out.
+    3. Removes the old ScriptUI versions of MotionToolkit (MotionToolkit_v*.jsx/.jsxbin)
+       from the After Effects Scripts and ScriptUI Panels folders of every AE version.
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File .\install.ps1            # link (for development)
     powershell -ExecutionPolicy Bypass -File .\install.ps1 -Copy      # standalone copy (for colleagues)
     powershell -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall
+
+.NOTES
+    @title        MotionToolkit installer
+    @version      0.2.0
+    @author       La Gia Huy
+    @since        2026-09-25
+    @updated      2026-11-10
+    @engine       Windows PowerShell 5.1
+    @target       Windows; After Effects 2022+ (CEP)
+    @about        Installs the MotionToolkit CEP extension for After Effects (current user).
+                  Copy installs are fresh (old files removed, dev files left out), and old
+                  ScriptUI MotionToolkit_v*.jsx/.jsxbin copies are removed from AE Scripts folders.
+    @changelog    0.1.0  Link or copy install, PlayerDebugMode, uninstall.
+                  0.2.0  Clear message when files are in use; dev files (.debug, .git*, installer,
+                         README) not copied; old ScriptUI versions removed from AE Scripts folders.
 #>
 param(
     [switch]$Copy,
@@ -23,14 +42,50 @@ $source = $PSScriptRoot
 $extensionsDir = Join-Path $env:APPDATA 'Adobe\CEP\extensions'
 $target = Join-Path $extensionsDir 'com.lagiahuy.motiontoolkit'
 
+# Files and folders in this folder that are only for development.
+$devOnly = @('install.ps1', 'install.bat', 'README.md', '.debug', '.git', '.gitignore', '.gitattributes', '.vscode')
+
+# Old ScriptUI versions of MotionToolkit (the launcher before this extension).
+$legacyPattern = '^MotionToolkit_v[0-9][0-9.]*\.(jsx|jsxbin)$'
+
 function Remove-Target {
     if (-not (Test-Path $target)) { return }
     $item = Get-Item $target -Force
     if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
         # Removes only the link, never the linked source folder.
         [IO.Directory]::Delete($target, $false)
-    } else {
+        return
+    }
+    try {
         Remove-Item $target -Recurse -Force
+    } catch {
+        throw "Could not remove the previous install at $target (a file is in use). Close After Effects and run the installer again. ($($_.Exception.Message))"
+    }
+}
+
+function Remove-LegacyScripts {
+    $aeRoot = Join-Path $env:APPDATA 'Adobe\After Effects'
+    if (-not (Test-Path $aeRoot)) { return }
+    $removed = 0
+    Get-ChildItem -Path $aeRoot -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+        foreach ($sub in @('Scripts', 'Scripts\ScriptUI Panels')) {
+            $dir = Join-Path $_.FullName $sub
+            if (-not (Test-Path $dir)) { continue }
+            Get-ChildItem -Path $dir -File -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name -match $legacyPattern } |
+                ForEach-Object {
+                    try {
+                        Remove-Item $_.FullName -Force
+                        Write-Host "Removed old version: $($_.FullName)"
+                        $removed++
+                    } catch {
+                        Write-Warning "Could not remove $($_.FullName): $($_.Exception.Message)"
+                    }
+                }
+        }
+    }
+    if ($removed -eq 0) {
+        Write-Host 'No old ScriptUI versions of MotionToolkit found.'
     }
 }
 
@@ -58,13 +113,15 @@ Remove-Target
 if ($Copy) {
     New-Item -ItemType Directory -Path $target | Out-Null
     Get-ChildItem -Path $source -Force |
-        Where-Object { $_.Name -notin @('install.ps1', 'install.bat', 'README.md') } |
+        Where-Object { $_.Name -notin $devOnly } |
         Copy-Item -Destination $target -Recurse
     Write-Host "Copied extension to $target"
 } else {
     New-Item -ItemType Junction -Path $target -Target $source | Out-Null
     Write-Host "Linked $target -> $source"
 }
+
+Remove-LegacyScripts
 
 Write-Host ''
 Write-Host 'Restart After Effects, then open Window > Extensions > MotionToolkit.'

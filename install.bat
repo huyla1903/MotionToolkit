@@ -1,9 +1,20 @@
+@rem @title        MotionToolkit installer (launcher)
+@rem @version      0.2.0
+@rem @author       La Gia Huy
+@rem @since        2026-11-10
+@rem @updated      2026-11-10
+@rem @engine       Windows batch (cmd.exe)
+@rem @target       Windows
+@rem @about        Runs install.ps1 to install the MotionToolkit After Effects extension (double-click = standalone copy).
+@rem               The copy replaces the previous install completely and removes old ScriptUI MotionToolkit_v* scripts.
+@rem
 @echo off
 rem Installs the MotionToolkit After Effects extension by running install.ps1.
-rem   install.bat            link this folder (edits apply after reopening the panel)
-rem   install.bat -Copy      standalone copy, e.g. for colleagues
+rem Close After Effects first: the previous install is removed and replaced.
+rem   install.bat            standalone copy, e.g. for colleagues (same as -Copy; also what double-clicking does)
 rem   install.bat -Uninstall remove the extension
-rem Double-clicking installs a standalone copy.
+rem To link this folder for development (edits apply after reopening the panel),
+rem run install.ps1 directly without -Copy.
 
 setlocal
 set "ARGS=%*"
@@ -15,7 +26,7 @@ if errorlevel 1 (
     echo Installation failed.
 ) else (
     echo.
-    echo Done. Close After Effects if it is open, then start it again.
+    echo Done. Start After Effects again.
 )
 
 echo.

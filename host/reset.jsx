@@ -1,6 +1,9 @@
 /*
 @title        Reset (host)
-@about        Resets common comp and layer settings. Ported from Reset_v5.5.1.jsx.
+@author       La Gia Huy
+@since        2026-10-30
+@updated      2026-10-30
+@about        Resets common comp and layer settings. Ported from Reset_v0.5.5.jsx.
 */
 
 (function (MT) {

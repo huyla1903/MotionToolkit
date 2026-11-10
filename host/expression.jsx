@@ -1,7 +1,10 @@
 /*
 @title        Expression (host)
-@about        Expression helpers for text, footage fitting, auto scale, and comp duplication.
-              Ported from Expression_v5.5.6.jsx.
+@author       La Gia Huy
+@since        2026-10-30
+@updated      2026-11-10
+@about        Expression helpers for text, footage fitting and auto scale (comp duplication moved to adapt.jsx).
+              Ported from Expression_v0.5.5.jsx.
 */
 
 (function (MT) {
@@ -101,68 +104,6 @@
         }
     }
 
-    function greatestCommonDivisor(a, b) {
-        while (b) {
-            var t = b;
-            b = a % b;
-            a = t;
-        }
-        return a;
-    }
-
-    function isDigit(ch) {
-        return ch >= "0" && ch <= "9";
-    }
-
-    // Renames "AxB" tokens (x, :, or "by" separators) only when they describe the original comp:
-    // its exact resolution (1920x1080) or its aspect ratio (16x9, 16:9). Other numbers in the
-    // name are left alone. Each token keeps its separator style. Appends the resolution otherwise.
-    function buildDuplicateCompName(originalComp, width, height) {
-        var name = String(originalComp.name);
-        var oldW = originalComp.width;
-        var oldH = originalComp.height;
-        var oldAspect = oldW / oldH;
-        var divisor = greatestCommonDivisor(width, height);
-        var ratioW = width / divisor;
-        var ratioH = height / divisor;
-        var tokenPattern = /([0-9]+)(\s*(?:[xX:]|by|BY|By)\s*)([0-9]+)/g;
-        var result = "";
-        var lastEnd = 0;
-        var found = false;
-        var match;
-
-        while ((match = tokenPattern.exec(name)) !== null) {
-            var start = match.index;
-            var end = start + match[0].length;
-            var a = parseInt(match[1], 10);
-            var b = parseInt(match[3], 10);
-            var replacement = null;
-
-            if (start > 0 && isDigit(name.charAt(start - 1))) {
-                continue;
-            }
-
-            if (a === oldW && b === oldH) {
-                replacement = width + match[2] + height;
-            } else if (a > 0 && b > 0 && a < 100 && b < 100 &&
-                    Math.abs(a / b - oldAspect) / oldAspect < 0.01) {
-                replacement = ratioW + match[2] + ratioH;
-            }
-
-            if (replacement !== null) {
-                result += name.substring(lastEnd, start) + replacement;
-                lastEnd = end;
-                found = true;
-            }
-        }
-
-        if (found) {
-            return result + name.substring(lastEnd);
-        }
-
-        return name.replace(/[\s_\-]+$/, "") + " " + width + "x" + height;
-    }
-
     function findAutoScaleLayer(comp) {
         for (var i = 1; i <= comp.numLayers; i++) {
             var layer = comp.layer(i);
@@ -210,14 +151,6 @@
         }
 
         return { layer: scaleLayer, created: created, parented: parented };
-    }
-
-    function getSelectedProjectComp() {
-        if (!app.project || app.project.selection.length === 0 || !(app.project.selection[0] instanceof CompItem)) {
-            return null;
-        }
-
-        return app.project.selection[0];
     }
 
     // Applies the anchor/position/scale expression set used by Fit To Comp and Adaptive Footage.
@@ -313,6 +246,14 @@
         return applyToFirstLayer("Adaptive Footage", buildScaleExpression("max"));
     };
 
+    // For other host modules (not a panel command): Adaptive Footage on a given layer,
+    // centred and scaled to cover its comp.
+    E.applyAdaptiveFootage = function (layer) {
+        setTransformExpression(layer, "Anchor Point", EXPR_CENTER_ANCHOR);
+        setTransformExpression(layer, "Position", EXPR_CENTER_POS);
+        setTransformExpression(layer, "Scale", buildScaleExpression("max"));
+    };
+
     // For other host modules (not a panel command): applies the Anchor Point and Position
     // expressions used by Fit To Comp and Adaptive Footage, keeping the layer centred in the comp.
     E.setCentered = function (layer) {
@@ -335,47 +276,5 @@
         app.endUndoGroup();
 
         return U.ok("Auto Scale (" + method + ") added. Layers parented: " + result.parented);
-    };
-
-    E.getSelectedCompSize = function () {
-        var comp = getSelectedProjectComp();
-        if (!comp) {
-            return U.fail("Select a composition in the Project panel.");
-        }
-
-        return U.ok("\"" + comp.name + "\" is " + comp.width + "x" + comp.height + ".", {
-            name: comp.name,
-            width: comp.width,
-            height: comp.height
-        });
-    };
-
-    E.duplicateComp = function (width, height, method) {
-        var original = getSelectedProjectComp();
-        if (!original) {
-            return U.fail("Select a composition in the Project panel.");
-        }
-
-        if (method !== "max" && method !== "min") {
-            return U.fail("Unknown scale method: " + method);
-        }
-
-        var newW = parseInt(width, 10);
-        var newH = parseInt(height, 10);
-        if (isNaN(newW) || isNaN(newH) || newW < 4 || newH < 4 || newW > 30000 || newH > 30000) {
-            return U.fail("Invalid width/height (allowed range 4-30000).");
-        }
-
-        app.beginUndoGroup("Duplicate Comp");
-        var dup = original.duplicate();
-        dup.name = buildDuplicateCompName(original, newW, newH);
-        // Build the Auto Scale rig at the original size, then resize so it rescales the content.
-        var result = addAutoScaleLayer(dup, method, true);
-        dup.width = newW;
-        dup.height = newH;
-        app.endUndoGroup();
-
-        return U.ok("Created \"" + dup.name + "\" with Auto Scale (" +
-            (result.created ? method : "existing") + "). Layers parented: " + result.parented);
     };
 })($.global.MT);

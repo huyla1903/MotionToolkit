@@ -1,6 +1,10 @@
 /*
- * Minimal replacement for Adobe's CSInterface.js, covering only what MotionToolkit needs.
- */
+@title        MotionToolkit CEP bridge
+@author       La Gia Huy
+@since        2026-09-25
+@updated      2026-09-25
+@about        Minimal replacement for Adobe's CSInterface.js, covering only what MotionToolkit needs.
+*/
 window.CEP = (function () {
     "use strict";
 
