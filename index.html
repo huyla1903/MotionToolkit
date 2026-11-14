@@ -12,6 +12,7 @@
             <button class="rail-entry" role="tab" data-tab="comp" title="Adapt a master comp to other sizes">Comp</button>
             <button class="rail-entry" role="tab" data-tab="layer" title="One-click actions on the active comp and its layers">Layer</button>
             <button class="rail-entry" role="tab" data-tab="find" title="Find and replace in expressions and item names">Find</button>
+            <button class="rail-entry" role="tab" data-tab="render" title="Add comps to the render queue or Media Encoder">Render</button>
         </nav>
 
         <main class="body">
@@ -23,6 +24,20 @@
                         <button data-cmd="expression.linkTextSource" title="Link Text Source: adds a Source Text reference expression to the selected text layers">Link source</button>
                         <button data-cmd="expression.centerTextAnchor" title="Center Text Anchor on the selected text layers">Center anchor</button>
                         <button data-cmd="expression.avoidDescenders" title="Avoid Text Descenders on the selected text layer">Avoid descenders</button>
+                        <button data-cmd="composer.run" title="Composer by language (AE 2024+): Every-line Composer on the selected text layers (all text layers when none is selected); Arabic, Hebrew and Indic/Thai/Khmer text get the South Asian and Middle Eastern engine, Arabic/Hebrew right-to-left">Composer by language</button>
+                    </div>
+                </section>
+
+                <section class="section" data-section="copystyle">
+                    <h3 class="section-title"><button class="fold" aria-expanded="true">Copy text style</button></h3>
+                    <div class="section-body stack">
+                        <div class="current">Reference <span id="cs-reference" class="value">none</span></div>
+                        <label class="check" title="Also replace the text of the selected layers with the reference text"><input id="cs-content" type="checkbox"> Copy text too</label>
+                        <label class="check" title="Link the Source Text of the selected layers to the reference layer by expression"><input id="cs-link" type="checkbox"> Link text by expression</label>
+                        <div class="grid-2">
+                            <button id="cs-set" title="Remember the selected text layer as the style reference">Set reference</button>
+                            <button id="cs-apply" class="primary" title="Copy font, size, fill, stroke, tracking, scale, baseline, faux styles and paragraph settings to the selected text layers">Apply style</button>
+                        </div>
                     </div>
                 </section>
 
@@ -31,8 +46,8 @@
                     <div class="section-body tiles">
                         <button data-cmd="expression.fitToComp" title="Fit To Comp on the selected layer">Fit to comp</button>
                         <button data-cmd="expression.adaptiveFootage" title="Adaptive Footage on the selected layer">Adaptive footage</button>
-                        <button data-cmd="expression.autoScale" data-args='["max"]' title="Auto Scale (Max). Cover: scale until the comp is filled. Parents every unparented layer to an Auto Scale guide layer">Auto scale Max</button>
-                        <button data-cmd="expression.autoScale" data-args='["min"]' title="Auto Scale (Min). Contain: scale until the content fits. Parents every unparented layer to an Auto Scale guide layer">Auto scale Min</button>
+                        <button data-cmd="expression.autoScale" data-args='["max"]' title="Auto Scale (Max). Cover: scale until the comp is filled. Parents every unparented layer to an Auto Scale guide layer. With 3D layers or cameras, only 2D layers are parented and camera Zoom follows the scale">Auto scale Max</button>
+                        <button data-cmd="expression.autoScale" data-args='["min"]' title="Auto Scale (Min). Contain: scale until the content fits. Parents every unparented layer to an Auto Scale guide layer. With 3D layers or cameras, only 2D layers are parented and camera Zoom follows the scale">Auto scale Min</button>
                     </div>
                 </section>
 
@@ -154,7 +169,70 @@
                         </div>
                     </div>
                 </section>
-            </div>        </main>
+            </div>
+
+            <!-- Render: add comps to the render queue or Media Encoder -->
+            <div class="tab-panel" data-tab="render" role="tabpanel">
+                <section class="section plain stack">
+                    <h3 class="section-title">Comps</h3>
+                    <select id="rq-source" aria-label="Which comps">
+                        <option value="selected">Selected in the Project panel</option>
+                        <option value="all">All comps in the project</option>
+                        <option value="keywords">Names containing keywords</option>
+                    </select>
+                    <div id="rq-keywords-box" class="stack">
+                        <textarea id="rq-keywords" rows="3" wrap="off" spellcheck="false" placeholder="16x9&#10;EN" aria-label="Keywords" title="One keyword per line or comma-separated. Not case-sensitive."></textarea>
+                        <label class="check" title="Off: a comp is added when its name contains any of the keywords"><input id="rq-match-all" type="checkbox"> Match every keyword</label>
+                    </div>
+                    <label class="check" title="Removes the items already in the render queue (except ones rendering) before adding the comps"><input id="rq-clear" type="checkbox" checked> Clear render queue first</label>
+                </section>
+
+                <section class="section plain stack">
+                    <h3 class="section-title">Output</h3>
+                    <div class="row">
+                        <input id="rq-folder" type="text" placeholder="Output folder (empty: project folder)" aria-label="Output folder" spellcheck="false">
+                        <button id="rq-folder-browse" class="icon-btn" title="Browse for the output folder" aria-label="Browse for the output folder">&hellip;</button>
+                    </div>
+                    <select id="rq-template" aria-label="Output module template" title="Output module template for the render queue. Media Encoder uses its own presets.">
+                        <option value="">Default output module</option>
+                    </select>
+                    <div class="field-label">File name</div>
+                    <select id="rq-name" aria-label="File name from">
+                        <option value="comment">Comp comment, else comp name</option>
+                        <option value="name">Comp name</option>
+                        <option value="csv">CSV size map</option>
+                    </select>
+                    <div id="rq-csv-box" class="stack">
+                        <div class="row">
+                            <input id="rq-csv" type="text" placeholder="CSV size map" aria-label="CSV size map" spellcheck="false">
+                            <button id="rq-csv-browse" class="icon-btn" title="Browse for the CSV size map" aria-label="Browse for the CSV size map">&hellip;</button>
+                        </div>
+                        <p class="note">Headers <code>Display name</code>, <code>PX Wide</code>, <code>PX High</code>, optional <code>PIXEL MAP</code>. Names: <code>DisplayName_WxH</code>; comps named <code>WxH_in_WxH</code> get the pixel map.</p>
+                    </div>
+                    <div class="grid-2">
+                        <label>
+                            <div class="field-label">Prefix</div>
+                            <input id="rq-prefix" type="text" placeholder="Optional" aria-label="Prefix" spellcheck="false" title="An underscore is added if missing">
+                        </label>
+                        <label>
+                            <div class="field-label">Suffix</div>
+                            <select id="rq-suffix" aria-label="Suffix">
+                                <option value="none">None</option>
+                                <option value="timestamp">Timestamp YYMMDDHHMM</option>
+                                <option value="custom">Custom</option>
+                            </select>
+                        </label>
+                    </div>
+                    <input id="rq-custom" type="text" placeholder="_V01a" aria-label="Custom suffix" spellcheck="false" title="Include a leading underscore if needed">
+                </section>
+
+                <div class="grid-2">
+                    <button id="rq-add" class="primary" title="Add the comps to the After Effects render queue">Add to queue</button>
+                    <button id="rq-ame" title="Send the comps to the Adobe Media Encoder queue; encoding settings come from Media Encoder">Media Encoder</button>
+                </div>
+                <pre id="rq-output" class="output" hidden></pre>
+            </div>
+        </main>
     </div>
 
     <footer class="footer">

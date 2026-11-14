@@ -2,9 +2,10 @@
 @title        Expression (host)
 @author       La Gia Huy
 @since        2026-10-30
-@updated      2026-11-10
+@updated      2026-11-13
 @about        Expression helpers for text, footage fitting and auto scale (comp duplication moved to adapt.jsx).
-              Ported from Expression_v0.5.5.jsx.
+              Ported from Expression_v0.5.5.jsx. Auto Scale switches to the 3D rig (ported from
+              AutoScale3D_v0.1.0.jsx) when the comp has 3D layers, cameras or lights.
 */
 
 (function (MT) {
@@ -114,6 +115,28 @@
         return null;
     }
 
+    // A comp-sized guide shape whose scale follows the comp size (cover = max, contain = min).
+    function createAutoScaleLayer(comp, method) {
+        var scaleLayer = comp.layers.addShape();
+        scaleLayer.name = "Auto Scale";
+        scaleLayer.guideLayer = true;
+        scaleLayer.property("Transform").property("Opacity").setValue(0);
+
+        var rectGroup = scaleLayer.property("Contents").addProperty("ADBE Vector Group");
+        rectGroup.name = "Background";
+
+        var rectPath = rectGroup.property("Contents").addProperty("ADBE Vector Shape - Rect");
+        rectPath.property("Size").setValue([comp.width, comp.height]);
+
+        var fill = rectGroup.property("Contents").addProperty("ADBE Vector Graphic - Fill");
+        fill.property("Color").setValue([1, 1, 1]);
+
+        setTransformExpression(scaleLayer, "Anchor Point", EXPR_CENTER_ANCHOR);
+        setTransformExpression(scaleLayer, "Scale", buildScaleExpression(method));
+        setTransformExpression(scaleLayer, "Position", EXPR_CENTER_POS);
+        return scaleLayer;
+    }
+
     // Adds an "Auto Scale" guide layer sized to the comp's current resolution and parents
     // every unparented layer to it. With reuseExisting, an existing top-level Auto Scale layer is used instead.
     function addAutoScaleLayer(comp, method, reuseExisting) {
@@ -121,23 +144,7 @@
         var created = false;
 
         if (!scaleLayer) {
-            scaleLayer = comp.layers.addShape();
-            scaleLayer.name = "Auto Scale";
-            scaleLayer.guideLayer = true;
-            scaleLayer.property("Transform").property("Opacity").setValue(0);
-
-            var rectGroup = scaleLayer.property("Contents").addProperty("ADBE Vector Group");
-            rectGroup.name = "Background";
-
-            var rectPath = rectGroup.property("Contents").addProperty("ADBE Vector Shape - Rect");
-            rectPath.property("Size").setValue([comp.width, comp.height]);
-
-            var fill = rectGroup.property("Contents").addProperty("ADBE Vector Graphic - Fill");
-            fill.property("Color").setValue([1, 1, 1]);
-
-            setTransformExpression(scaleLayer, "Anchor Point", EXPR_CENTER_ANCHOR);
-            setTransformExpression(scaleLayer, "Scale", buildScaleExpression(method));
-            setTransformExpression(scaleLayer, "Position", EXPR_CENTER_POS);
+            scaleLayer = createAutoScaleLayer(comp, method);
             created = true;
         }
 
@@ -271,10 +278,152 @@
             return U.fail(U.MSG_NO_COMP);
         }
 
+        if (has3DContent(comp)) {
+            return autoScale3D(comp, method);
+        }
+
         app.beginUndoGroup("Auto Scale");
         var result = addAutoScaleLayer(comp, method, false);
         app.endUndoGroup();
 
         return U.ok("Auto Scale (" + method + ") added. Layers parented: " + result.parented);
     };
+
+    // ---- Auto Scale for comps with 3D layers (ported from AutoScale3D_v0.1.0.jsx) ----
+
+    // Cameras and lights always act in 3D; text with per-character 3D is 3D for the camera too.
+    function is3D(layer) {
+        if (layer instanceof CameraLayer || layer instanceof LightLayer) {
+            return true;
+        }
+        try {
+            if (layer.threeDLayer) {
+                return true;
+            }
+        } catch (e) {
+        }
+        return (layer instanceof TextLayer) && layer.threeDPerChar === true;
+    }
+
+    function has3DContent(comp) {
+        for (var i = 1; i <= comp.numLayers; i++) {
+            if (is3D(comp.layer(i))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // AE's view without a camera is a 50mm lens on 36mm film: zoom = width * 50 / 36,
+    // looking at the comp centre from -zoom on Z.
+    function addDefaultCamera(comp) {
+        var center = [comp.width / 2, comp.height / 2];
+        var cam = comp.layers.addCamera("Auto Scale Camera", center);
+        var zoom = comp.width * 50 / 36;
+        var xf = cam.property("Transform");
+
+        cam.property("ADBE Camera Options Group").property("ADBE Camera Zoom").setValue(zoom);
+        xf.property("Point of Interest").setValue([center[0], center[1], 0]);
+        xf.property("Position").setValue([center[0], center[1], -zoom]);
+        return cam;
+    }
+
+    // Multiplies the camera Zoom by the rig scale: that scales the rendered 3D image around the
+    // comp centre by the same factor, with the same perspective, so 3D lines up with the 2D layers.
+    // Returns false when Zoom already has another expression.
+    function scaleCameraZoom(cam, rig) {
+        var zoomProp = cam.property("ADBE Camera Options Group").property("ADBE Camera Zoom");
+        var expr = "value * " + rigScaleRef(rig) + ";";
+
+        if (zoomProp.expression === expr) {
+            return true;
+        }
+        if (zoomProp.expression !== "") {
+            return false;
+        }
+        zoomProp.expression = expr;
+        return true;
+    }
+
+    function rigScaleRef(rig) {
+        return "thisComp.layer(\"" + escapeExpressionString(rig.name) + "\").transform.scale[0] / 100";
+    }
+
+    // 2D layers go on the rig, 3D layers, cameras and lights stay off it (so depth is not
+    // distorted) and camera Zoom follows the rig scale. An existing top-level rig is reused.
+    function autoScale3D(comp, method) {
+        var rig, created, cameras, has3DLayers, addedCamera, parented, unparented, skipped, layer, i;
+        var notes = [];
+
+        app.beginUndoGroup("Auto Scale 3D");
+
+        rig = findAutoScaleLayer(comp);
+        created = !rig;
+        if (created) {
+            rig = createAutoScaleLayer(comp, method);
+        }
+
+        cameras = [];
+        has3DLayers = false;
+        for (i = 1; i <= comp.numLayers; i++) {
+            layer = comp.layer(i);
+            if (layer instanceof CameraLayer) {
+                cameras[cameras.length] = layer;
+            } else if (layer !== rig && is3D(layer)) {
+                has3DLayers = true;
+            }
+        }
+
+        addedCamera = false;
+        if (has3DLayers && cameras.length === 0) {
+            cameras[0] = addDefaultCamera(comp);
+            addedCamera = true;
+        }
+
+        parented = 0;
+        unparented = 0;
+        for (i = 1; i <= comp.numLayers; i++) {
+            layer = comp.layer(i);
+            if (layer === rig) {
+                continue;
+            }
+            if (is3D(layer)) {
+                if (layer.parent === rig) {
+                    layer.parent = null;
+                    unparented++;
+                }
+            } else if (layer.parent === null) {
+                layer.parent = rig;
+                parented++;
+            }
+        }
+
+        skipped = [];
+        for (i = 0; i < cameras.length; i++) {
+            if (!scaleCameraZoom(cameras[i], rig)) {
+                skipped[skipped.length] = cameras[i].name;
+            }
+        }
+
+        app.endUndoGroup();
+
+        if (!created) {
+            notes[notes.length] = "Reused the existing Auto Scale layer (its Max/Min is kept).";
+        }
+        if (addedCamera) {
+            notes[notes.length] = "Added \"Auto Scale Camera\" matching the default view.";
+        }
+        if (unparented > 0) {
+            notes[notes.length] = unparented + " 3D layer(s) taken off the rig.";
+        }
+
+        if (skipped.length > 0) {
+            return U.warn("Auto Scale 3D (" + method + "): " + parented + " 2D layer(s) parented. " +
+                "These cameras already have a Zoom expression and were not scaled: " + skipped.join(", ") +
+                ". Add \" * " + rigScaleRef(rig) + "\" to the end of it.\n" + notes.join("\n"));
+        }
+
+        return U.ok("Auto Scale 3D (" + method + "): " + parented + " 2D layer(s) parented, " +
+            (cameras.length - skipped.length) + " camera(s) scaled." + (notes.length ? "\n" + notes.join("\n") : ""));
+    }
 })($.global.MT);

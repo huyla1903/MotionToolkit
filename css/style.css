@@ -70,6 +70,11 @@
     box-sizing: border-box;
 }
 
+/* Layout classes such as .stack set display, which would otherwise override [hidden]. */
+[hidden] {
+    display: none !important;
+}
+
 html,
 body {
     margin: 0;
@@ -426,8 +431,15 @@ textarea {
     user-select: text;
 }
 
-input:disabled {
+input:disabled,
+select:disabled {
     opacity: 0.45;
+}
+
+/* The open dropdown list is drawn by Chromium with the option colours, not the select's. */
+select option {
+    color: var(--fg-1);
+    background-color: var(--bg);
 }
 
 textarea {

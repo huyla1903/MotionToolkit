@@ -1,9 +1,9 @@
 /*
 @title        MotionToolkit host
-@version      0.9.1
+@version      0.10.0
 @author       La Gia Huy
 @since        2026-10-30
-@updated      2026-11-10
+@updated      2026-11-13
 @engine       ExtendScript (ECMA-262 3rd ed)
 @target       After Effects 2022 (22.0)+
 @about        Entry point loaded by the MotionToolkit CEP panel. Loads every tool module
@@ -23,7 +23,10 @@ $.global.MT = {};
         "presets.jsx",
         "replaceItems.jsx",
         "reset.jsx",
-        "renamer.jsx"
+        "renamer.jsx",
+        "copyStyle.jsx",
+        "composer.jsx",
+        "render.jsx"
     ];
 
     var root = String($.global.MT_HOST_ROOT);

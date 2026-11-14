@@ -2,7 +2,7 @@
 @title        MotionToolkit panel
 @author       La Gia Huy
 @since        2026-10-30
-@updated      2026-11-10
+@updated      2026-11-13
 @about        MotionToolkit panel logic. Every tool action calls MT.run(command, args) in
               After Effects and shows the returned { ok, warn, message, data } in the status bar.
 */
@@ -456,6 +456,222 @@
         });
     }
 
+    // Layer tab: Copy text style. "Copy text" and "Link text" exclude each other.
+    function initCopyStyle() {
+        var label = $("cs-reference");
+        var content = $("cs-content");
+        var link = $("cs-link");
+        var saved = uiState.copyStyle || {};
+
+        content.checked = saved.content !== false;
+        link.checked = saved.link === true && !content.checked;
+
+        function store() {
+            uiState.copyStyle = { content: content.checked, link: link.checked };
+            saveState();
+        }
+
+        content.addEventListener("change", function () {
+            if (content.checked) {
+                link.checked = false;
+            }
+            store();
+        });
+        link.addEventListener("change", function () {
+            if (link.checked) {
+                content.checked = false;
+            }
+            store();
+        });
+
+        // A failed Set reference keeps the previous reference in the host, so the label stays too.
+        $("cs-set").addEventListener("click", function () {
+            run(this, "copyStyle.setReference").then(function (res) {
+                if (res.ok && res.data) {
+                    label.textContent = res.data.name + " (" + res.data.comp + ")";
+                }
+            });
+        });
+
+        $("cs-apply").addEventListener("click", function () {
+            run(this, "copyStyle.apply", [content.checked, link.checked]);
+        });
+    }
+
+    // Render tab: settings are remembered; notes from the run go to the output box.
+    function initRender() {
+        var source = $("rq-source");
+        var keywords = $("rq-keywords");
+        var matchAll = $("rq-match-all");
+        var clear = $("rq-clear");
+        var folder = $("rq-folder");
+        var template = $("rq-template");
+        var nameMode = $("rq-name");
+        var csv = $("rq-csv");
+        var prefix = $("rq-prefix");
+        var suffix = $("rq-suffix");
+        var custom = $("rq-custom");
+        var output = $("rq-output");
+        var ameBtn = $("rq-ame");
+        var ameLabel = ameBtn.textContent;
+        var saved = uiState.render || {};
+        var templatesLoaded = false;
+        var armTimer = null;
+
+        function setSelect(select, value, fallback) {
+            select.value = value === undefined ? fallback : value;
+            if (select.value !== value) {
+                select.value = fallback;
+            }
+        }
+
+        function hasOption(select, value) {
+            return Array.prototype.some.call(select.options, function (opt) {
+                return opt.value === value;
+            });
+        }
+
+        function addOption(select, value, text) {
+            var opt = document.createElement("option");
+            opt.value = value;
+            opt.textContent = text || value;
+            select.appendChild(opt);
+        }
+
+        // The saved template is shown before the list is read from AE.
+        if (saved.template && !hasOption(template, saved.template)) {
+            addOption(template, saved.template);
+        }
+
+        setSelect(source, saved.source, "selected");
+        keywords.value = saved.keywords || "";
+        matchAll.checked = saved.matchAll === true;
+        clear.checked = saved.clearQueue !== false;
+        folder.value = saved.folder || "";
+        template.value = saved.template || "";
+        setSelect(nameMode, saved.nameMode, "comment");
+        csv.value = saved.csvPath || "";
+        prefix.value = saved.prefix || "";
+        setSelect(suffix, saved.suffixMode, "none");
+        custom.value = saved.customSuffix !== undefined ? saved.customSuffix : "_V01a";
+
+        function updateVisibility() {
+            $("rq-keywords-box").hidden = source.value !== "keywords";
+            $("rq-csv-box").hidden = nameMode.value !== "csv";
+            custom.hidden = suffix.value !== "custom";
+        }
+
+        function options() {
+            return {
+                source: source.value,
+                keywords: keywords.value,
+                matchAll: matchAll.checked,
+                clearQueue: clear.checked,
+                folder: folder.value,
+                template: template.value,
+                nameMode: nameMode.value,
+                csvPath: csv.value,
+                prefix: prefix.value,
+                suffixMode: suffix.value,
+                customSuffix: custom.value
+            };
+        }
+
+        function store() {
+            uiState.render = options();
+            saveState();
+            updateVisibility();
+        }
+
+        [source, keywords, matchAll, clear, folder, template, nameMode, csv, prefix, suffix, custom].forEach(function (el) {
+            el.addEventListener("change", store);
+        });
+        updateVisibility();
+
+        // Reading the templates adds a temporary render queue item when the queue is empty,
+        // so the list is read once, when the pointer or focus first reaches the dropdown.
+        function loadTemplates() {
+            if (templatesLoaded || !CEP.isAvailable()) {
+                return;
+            }
+            templatesLoaded = true;
+            callHost("render.listTemplates").then(function (res) {
+                var current = template.value;
+                var names = res.ok && res.data ? res.data.templates : [];
+                if (!names.length) {
+                    templatesLoaded = false;
+                    return;
+                }
+                while (template.options.length > 1) {
+                    template.remove(1);
+                }
+                names.forEach(function (name) {
+                    addOption(template, name);
+                });
+                if (current && !hasOption(template, current)) {
+                    addOption(template, current, current + " (not found)");
+                }
+                template.value = current;
+            });
+        }
+        template.addEventListener("mouseenter", loadTemplates);
+        template.addEventListener("focus", loadTemplates);
+
+        $("rq-folder-browse").addEventListener("click", function () {
+            run(this, "render.chooseFolder", [folder.value]).then(function (res) {
+                if (res.ok && res.data) {
+                    folder.value = res.data.path;
+                    store();
+                }
+            });
+        });
+
+        $("rq-csv-browse").addEventListener("click", function () {
+            run(this, "render.chooseCsv", [csv.value]).then(function (res) {
+                if (res.ok && res.data) {
+                    csv.value = res.data.path;
+                    store();
+                }
+            });
+        });
+
+        function submit(button, target) {
+            var opts = options();
+            opts.target = target;
+            store();
+            output.hidden = true;
+            run(button, "render.run", [opts]).then(function (res) {
+                var lines = res.data && res.data.lines ? res.data.lines : [];
+                output.textContent = lines.join("\n");
+                output.hidden = lines.length === 0;
+            });
+        }
+
+        function disarm() {
+            clearTimeout(armTimer);
+            armTimer = null;
+            ameBtn.classList.remove("danger", "is-armed");
+            ameBtn.textContent = ameLabel;
+        }
+
+        $("rq-add").addEventListener("click", function () {
+            submit(this, "renderQueue");
+        });
+
+        // Sending every comp (pre-comps included) to Media Encoder needs a second click within 4s.
+        ameBtn.addEventListener("click", function () {
+            if (source.value === "all" && !armTimer) {
+                ameBtn.classList.add("danger", "is-armed");
+                ameBtn.textContent = "Click again";
+                setStatus("This sends every comp in the project to Media Encoder, pre-comps included. Click again within 4s to continue.", "warn");
+                armTimer = setTimeout(disarm, 4000);
+                return;
+            }
+            disarm();
+            submit(ameBtn, "mediaEncoder");
+        });
+    }
+
     // ---------------------------------------------------------------- start
 
     statusClose.addEventListener("click", function () {
@@ -474,5 +690,7 @@
     initCleanup();
     initReplaceItems();
     initRenamer();
+    initCopyStyle();
+    initRender();
     loadHost();
 })();
