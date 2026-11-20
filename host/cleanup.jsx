@@ -2,8 +2,10 @@
 @title        Cleanup (host)
 @author       La Gia Huy
 @since        2026-10-30
-@updated      2026-10-30
-@about        Reduces and organizes an After Effects project into standard folders. With
+@updated      2026-11-20
+@about        Reduces and organizes an After Effects project into standard folders. Strips the
+              number suffix from solid names ("Black Solid 2" -> "Black Solid") before consolidating,
+              so identical solids merge; layer names in comps are kept. With
               `keepSelection`, the selected items and folders (and everything inside them) stay untouched.
               Ported from OCD_v0.3.2.jsx. The Yes/No confirm is replaced by the `reduce` argument.
 */
@@ -50,6 +52,7 @@
                 markKeptItems(selectedItems);
             }
 
+            stripSolidNumberSuffixes();
             app.project.consolidateFootage();
             if (keepSelection) {
                 removeUnusedFootageExceptProtected();
@@ -122,6 +125,53 @@
         }
 
         return result;
+    }
+
+    // "Black Solid 3", "Adjustment Layer 2", "Null 1" -> "Black Solid", "Adjustment Layer", "Null",
+    // so Consolidate All Footage can merge solids that only differ by their number suffix.
+    function stripSolidNumberSuffixes() {
+        var item;
+        var newName;
+
+        for (var i = 1; i <= app.project.numItems; i++) {
+            item = app.project.item(i);
+            if (!isSolid(item) || isProtected(item)) {
+                continue;
+            }
+            newName = String(item.name).replace(/\s+\d+$/, "");
+            if (newName === "" || newName === item.name) {
+                continue;
+            }
+            lockLayerNames(item);
+            try {
+                item.name = newName;
+            } catch (e) {
+            }
+        }
+    }
+
+    // A layer without a custom name shows its source's name, so renaming the solid would rename
+    // the layer too and break expressions such as thisComp.layer("Null 1"). Give those layers
+    // their current name explicitly first.
+    function lockLayerNames(source) {
+        var comps = source.usedIn;
+        var comp;
+        var layer;
+        var i;
+        var j;
+
+        for (i = 0; i < comps.length; i++) {
+            comp = comps[i];
+            for (j = 1; j <= comp.numLayers; j++) {
+                layer = comp.layer(j);
+                try {
+                    if (layer.source && layer.source.id === source.id && !layer.isNameSet) {
+                        layer.name = layer.name;
+                    }
+                } catch (e) {
+                }
+            }
+        }
     }
 
     // Same as Project > Remove Unused Footage, but leaves protected footage alone.
