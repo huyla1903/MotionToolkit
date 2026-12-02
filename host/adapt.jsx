@@ -2,14 +2,15 @@
 @title        Adapt (host)
 @author       La Gia Huy
 @since        2026-11-10
-@updated      2026-11-10
+@updated      2026-12-02
 @about        Adapt comps: makes 1x1, 4x5, 9x16 or custom sizes of the master comps selected
               in the Project panel. Each size is a duplicate whose layers read their text,
               position and scale live from the master through expressions, one rule per layer:
               nest (full-frame precomps with the master's aspect ratio get their own adapted
               copy), cover (footage fills the frame), fit, pin (offset from the nearest of 9
               frame anchors), rel (relative position) or none. Override in the master layer
-              comment with "adapt:<rule> [TL..BR]". Text is linked to the master and made
+              comment with "adapt:<rule> [TL..BR]". A layer with a "Bypass" layer marker is
+              left as duplicated (no expressions, no text link). Text is linked to the master and made
               paragraph text that wraps inside the frame (point text rebuilt with its style,
               animators, effects and masks); line-based range selectors are remapped to the
               new line breaks. Ratio-named footage (16x9) is swapped for the matching or
@@ -431,6 +432,10 @@
         // In AE 2026 TextLayer and ShapeLayer are not "instanceof AVLayer", so test each.
         if (!(layer instanceof AVLayer || layer instanceof TextLayer || layer instanceof ShapeLayer) ||
                 layer.guideLayer || !layer.hasVideo) {
+            return;
+        }
+        // A "Bypass" layer marker (in the master): left exactly as duplicated.
+        if (U.isBypassed(mLayer)) {
             return;
         }
 

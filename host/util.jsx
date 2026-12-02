@@ -2,8 +2,8 @@
 @title        MotionToolkit util
 @author       La Gia Huy
 @since        2026-09-25
-@updated      2026-09-25
-@about        Shared helpers: result objects, JSON serialisation, common lookups.
+@updated      2026-12-02
+@about        Shared helpers: result objects, JSON serialisation, common lookups, "Bypass" marker check.
 */
 
 (function (MT) {
@@ -105,6 +105,22 @@
             }
         }
 
+        return false;
+    };
+
+    // True when the layer has a layer marker whose comment contains the word "Bypass" (any case).
+    // Auto Scale and Adapt leave such layers untouched.
+    U.isBypassed = function (layer) {
+        var markers, k;
+        try {
+            markers = layer.property("ADBE Marker");
+            for (k = 1; markers && k <= markers.numKeys; k++) {
+                if (/(^|[^a-z])bypass([^a-z]|$)/i.test(markers.keyValue(k).comment)) {
+                    return true;
+                }
+            }
+        } catch (e) {
+        }
         return false;
     };
 })($.global.MT);

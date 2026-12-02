@@ -2,7 +2,7 @@
 @title        Expression (host)
 @author       La Gia Huy
 @since        2026-10-30
-@updated      2026-11-19
+@updated      2026-12-02
 @about        Expression helpers for text, footage fitting and auto scale (comp duplication moved to adapt.jsx).
               Ported from Expression_v0.5.5.jsx. Auto Scale switches to the 3D rig (ported from
               AutoScale3D_v0.1.0.jsx) when the comp has 3D layers, cameras or lights. The 3D rig
@@ -11,6 +11,7 @@
               Separate Dimensions positions (AE places those layers from the stale combined value).
               A comp without a camera gets one from Create Camera from 3D View (keeps a default
               camera moved in the viewer), checked against a 3D layer's on-screen position.
+              Layers with a "Bypass" layer marker are not parented and do not count as 3D content.
 */
 
 (function (MT) {
@@ -287,15 +288,20 @@
         }
 
         var parented = 0;
+        var bypassed = 0;
         for (var i = 1; i <= comp.numLayers; i++) {
             var layer = comp.layer(i);
             if (layer.parent === null && layer !== scaleLayer) {
+                if (U.isBypassed(layer)) {
+                    bypassed++;
+                    continue;
+                }
                 setParent(layer, scaleLayer);
                 parented++;
             }
         }
 
-        return { layer: scaleLayer, created: created, parented: parented };
+        return { layer: scaleLayer, created: created, parented: parented, bypassed: bypassed };
     }
 
     // Applies the anchor/position/scale expression set used by Fit To Comp and Adaptive Footage.
@@ -424,7 +430,8 @@
         var result = addAutoScaleLayer(comp, method, false);
         app.endUndoGroup();
 
-        return U.ok("Auto Scale (" + method + ") added. Layers parented: " + result.parented);
+        return U.ok("Auto Scale (" + method + ") added. Layers parented: " + result.parented +
+            (result.bypassed > 0 ? "\n" + result.bypassed + " layer(s) with a \"Bypass\" marker left alone." : ""));
     };
 
     // ---- Auto Scale for comps with 3D layers (ported from AutoScale3D_v0.1.0.jsx) ----
@@ -448,9 +455,10 @@
         return (layer instanceof TextLayer) && layer.threeDPerChar === true;
     }
 
+    // Layers with a "Bypass" marker do not count.
     function has3DContent(comp) {
         for (var i = 1; i <= comp.numLayers; i++) {
-            if (is3D(comp.layer(i))) {
+            if (is3D(comp.layer(i)) && !U.isBypassed(comp.layer(i))) {
                 return true;
             }
         }
@@ -514,7 +522,7 @@
         for (i = 1; i <= comp.numLayers; i++) {
             layer = comp.layer(i);
             if (!isCamera(layer) && !(layer instanceof LightLayer) && layer.matchName !== "ADBE Light Layer" &&
-                    is3D(layer)) {
+                    is3D(layer) && !U.isBypassed(layer)) {
                 return layer;
             }
         }
@@ -621,7 +629,7 @@
     // distorted) and go on a 3D null that follows the comp centre; camera Zoom follows the rig
     // scale. An existing top-level rig and 3D null are reused.
     function autoScale3D(comp, method) {
-        var rig, created, anchor3D, cameras, has3DLayers, addedCamera, parented, unparented, held, skipped, layer, i;
+        var rig, created, anchor3D, cameras, has3DLayers, addedCamera, parented, unparented, held, skipped, bypassed, layer, i;
         var notes = [];
 
         app.beginUndoGroup("Auto Scale 3D");
@@ -630,6 +638,9 @@
         has3DLayers = false;
         for (i = 1; i <= comp.numLayers; i++) {
             layer = comp.layer(i);
+            if (U.isBypassed(layer)) {
+                continue;
+            }
             if (isCamera(layer)) {
                 cameras[cameras.length] = layer;
             } else if (is3D(layer)) {
@@ -664,9 +675,14 @@
         parented = 0;
         unparented = 0;
         held = 0;
+        bypassed = 0;
         for (i = 1; i <= comp.numLayers; i++) {
             layer = comp.layer(i);
             if (layer === rig || layer === anchor3D) {
+                continue;
+            }
+            if (U.isBypassed(layer)) {
+                bypassed++;
                 continue;
             }
             if (is3D(layer)) {
@@ -704,6 +720,9 @@
         }
         if (held > 0) {
             notes[notes.length] = held + " 3D layer(s)/camera(s)/light(s) parented to \"" + ANCHOR_3D_NAME + "\".";
+        }
+        if (bypassed > 0) {
+            notes[notes.length] = bypassed + " layer(s) with a \"Bypass\" marker left alone.";
         }
 
         if (skipped.length > 0) {

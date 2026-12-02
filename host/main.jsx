@@ -1,9 +1,9 @@
 /*
 @title        MotionToolkit host
-@version      0.10.2
+@version      0.10.3
 @author       La Gia Huy
 @since        2026-10-30
-@updated      2026-11-20
+@updated      2026-12-02
 @engine       ExtendScript (ECMA-262 3rd ed)
 @target       After Effects 2022 (22.0)+
 @about        Entry point loaded by the MotionToolkit CEP panel. Loads every tool module

@@ -46,8 +46,8 @@
                     <div class="section-body tiles">
                         <button data-cmd="expression.fitToComp" title="Fit To Comp on the selected layer">Fit to comp</button>
                         <button data-cmd="expression.adaptiveFootage" title="Adaptive Footage on the selected layer">Adaptive footage</button>
-                        <button data-cmd="expression.autoScale" data-args='["max"]' title="Auto Scale (Max). Cover: scale until the comp is filled. Parents every unparented layer to an Auto Scale guide layer. With 3D layers or cameras, only 2D layers are parented, 3D layers and cameras go on an Auto Scale 3D null that follows the comp centre, and camera Zoom follows the scale">Auto scale Max</button>
-                        <button data-cmd="expression.autoScale" data-args='["min"]' title="Auto Scale (Min). Contain: scale until the content fits. Parents every unparented layer to an Auto Scale guide layer. With 3D layers or cameras, only 2D layers are parented, 3D layers and cameras go on an Auto Scale 3D null that follows the comp centre, and camera Zoom follows the scale">Auto scale Min</button>
+                        <button data-cmd="expression.autoScale" data-args='["max"]' title="Auto Scale (Max). Cover: scale until the comp is filled. Parents every unparented layer to an Auto Scale guide layer. With 3D layers or cameras, only 2D layers are parented, 3D layers and cameras go on an Auto Scale 3D null that follows the comp centre, and camera Zoom follows the scale. Layers with a Bypass layer marker are skipped">Auto scale Max</button>
+                        <button data-cmd="expression.autoScale" data-args='["min"]' title="Auto Scale (Min). Contain: scale until the content fits. Parents every unparented layer to an Auto Scale guide layer. With 3D layers or cameras, only 2D layers are parented, 3D layers and cameras go on an Auto Scale 3D null that follows the comp centre, and camera Zoom follows the scale. Layers with a Bypass layer marker are skipped">Auto scale Min</button>
                     </div>
                 </section>
 
@@ -96,7 +96,7 @@
                         <input id="ad-scale916" class="num" type="number" min="10" max="200" value="90" aria-label="9x16 text scale in percent" title="Text in 9x16 sizes is this percentage of the master text scale">
                     </div>
                     <button id="ad-run" class="primary" title="Duplicate each master at every size; layers follow the master through expressions">Adapt</button>
-                    <p class="note">Override a layer's rule in its master comment: <code>adapt:cover</code>, <code>fit</code>, <code>pin TL</code>..<code>BR</code>, <code>rel</code> or <code>none</code>. Drag a layer's <em>Adapt Nudge</em> point to reframe one size. A size with the same ratio as a bigger one (or the master) gets that comp as a scaled precomp.</p>
+                    <p class="note">Override a layer's rule in its master comment: <code>adapt:cover</code>, <code>fit</code>, <code>pin TL</code>..<code>BR</code>, <code>rel</code> or <code>none</code>. A layer with a <em>Bypass</em> layer marker is left as duplicated. Drag a layer's <em>Adapt Nudge</em> point to reframe one size. A size with the same ratio as a bigger one (or the master) gets that comp as a scaled precomp.</p>
                     <pre id="ad-output" class="output" hidden></pre>
                 </section>
             </div>
