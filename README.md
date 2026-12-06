@@ -27,9 +27,9 @@ The original standalone scripts (and the launcher) are kept in [`../_archive/`](
 
 ## 🚀 Quick Start
 
-Requires After Effects 2022 or newer on Windows.
+Requires After Effects 2022 or newer on Windows or macOS.
 
-1. Double-click `install.bat`.
+1. Double-click `install.bat` (Windows) or `install.command` (Mac, from the zip described in [Install (macOS)](#install-macos)).
 2. Restart After Effects.
 3. Open **Window > Extensions > MotionToolkit** and dock it.
 
@@ -48,6 +48,18 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall
 The installer turns on `PlayerDebugMode` for CSXS 11–13 (so After Effects loads the unsigned extension) and links or copies this folder to `%APPDATA%\Adobe\CEP\extensions\com.lagiahuy.motiontoolkit`. A copy replaces the previous install completely (close After Effects first; the installer stops with a message if a file is in use) and leaves out development files (`.debug`, `.git*`, the installer, this README). It also removes old ScriptUI versions of MotionToolkit (`MotionToolkit_v*.jsx` / `.jsxbin`) from the `Scripts` and `ScriptUI Panels` folders of every After Effects version. Uninstalling leaves the `PlayerDebugMode` registry values in place, because other extensions may rely on them.
 
 Restart After Effects, then open **Window > Extensions > MotionToolkit** and dock it.
+
+### Install (macOS)
+
+Copying this folder from Windows to a Mac loses the executable bit of `install.command`, and git may give it CRLF line endings, so double-clicking it would fail. Build a Mac package instead:
+
+```powershell
+py -3 package_mac.py
+```
+
+It writes `MotionToolkit_<version>_mac.zip` to your Downloads folder (never overwriting: `_v2`, `_v3`, ...). The zip holds the extension without development files and the Windows installer, `install.command` with LF line endings and the executable bit, and a short `How to install on Mac.txt`. Mac users unzip it and double-click `install.command`. The note also covers the "Open Anyway" step macOS asks for the first time, because the script is not signed.
+
+`install.command` does what `install.ps1 -Copy` does: it turns on `PlayerDebugMode` for CSXS 11–13 (`defaults write com.adobe.CSXS.<n>`), replaces `~/Library/Application Support/Adobe/CEP/extensions/com.lagiahuy.motiontoolkit` with a fresh copy, clears the download quarantine flag on it, and removes old `MotionToolkit_v*.jsx` / `.jsxbin` from `~/Library/Preferences/Adobe/After Effects/*/Scripts` (and `ScriptUI Panels`). `bash install.command --uninstall` removes the extension. It has not been tested on a Mac yet.
 
 The panel is laid out for 320px and wider: tabs on a left rail. Narrower, the rail wraps into a row of chips above the tools.
 
