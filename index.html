@@ -18,6 +18,16 @@
         <main class="body">
             <!-- Layer: one-click actions, grouped in foldable panels -->
             <div class="tab-panel" data-tab="layer" role="tabpanel">
+                <section class="section" data-section="layout">
+                    <h3 class="section-title"><button class="fold" aria-expanded="true">Layout</button></h3>
+                    <div class="section-body tiles">
+                        <button data-cmd="expression.fitToComp" title="Fit To Comp on the selected layer">Fit to comp</button>
+                        <button data-cmd="expression.adaptiveFootage" title="Adaptive Footage on the selected layer">Adaptive footage</button>
+                        <button data-cmd="expression.autoScale" data-args='["max"]' title="Auto Scale (Max). Cover: scale until the comp is filled. Parents every unparented layer to an Auto Scale guide layer. With 3D layers or cameras, only 2D layers are parented, 3D layers and cameras go on an Auto Scale 3D null that follows the comp centre, and camera Zoom follows the scale. Layers with a Bypass layer marker are skipped">Auto scale Max</button>
+                        <button data-cmd="expression.autoScale" data-args='["min"]' title="Auto Scale (Min). Contain: scale until the content fits. Parents every unparented layer to an Auto Scale guide layer. With 3D layers or cameras, only 2D layers are parented, 3D layers and cameras go on an Auto Scale 3D null that follows the comp centre, and camera Zoom follows the scale. Layers with a Bypass layer marker are skipped">Auto scale Min</button>
+                    </div>
+                </section>
+
                 <section class="section" data-section="text">
                     <h3 class="section-title"><button class="fold" aria-expanded="true">Text</button></h3>
                     <div class="section-body tiles">
@@ -41,13 +51,23 @@
                     </div>
                 </section>
 
-                <section class="section" data-section="layout">
-                    <h3 class="section-title"><button class="fold" aria-expanded="true">Layout</button></h3>
-                    <div class="section-body tiles">
-                        <button data-cmd="expression.fitToComp" title="Fit To Comp on the selected layer">Fit to comp</button>
-                        <button data-cmd="expression.adaptiveFootage" title="Adaptive Footage on the selected layer">Adaptive footage</button>
-                        <button data-cmd="expression.autoScale" data-args='["max"]' title="Auto Scale (Max). Cover: scale until the comp is filled. Parents every unparented layer to an Auto Scale guide layer. With 3D layers or cameras, only 2D layers are parented, 3D layers and cameras go on an Auto Scale 3D null that follows the comp centre, and camera Zoom follows the scale. Layers with a Bypass layer marker are skipped">Auto scale Max</button>
-                        <button data-cmd="expression.autoScale" data-args='["min"]' title="Auto Scale (Min). Contain: scale until the content fits. Parents every unparented layer to an Auto Scale guide layer. With 3D layers or cameras, only 2D layers are parented, 3D layers and cameras go on an Auto Scale 3D null that follows the comp centre, and camera Zoom follows the scale. Layers with a Bypass layer marker are skipped">Auto scale Min</button>
+                <section class="section" data-section="textmorph">
+                    <h3 class="section-title"><button class="fold" aria-expanded="true">Text morph</button></h3>
+                    <div class="section-body stack">
+                        <p class="note">Select two text layers: first the start text, then the end text.</p>
+                        <div class="row">
+                            <span class="field-label inline">Start frame</span>
+                            <input id="tm-start" class="num" type="number" step="1" value="0" aria-label="Start frame" title="Frame of the first keyframe, in the comp's frame numbering">
+                        </div>
+                        <div class="row">
+                            <span class="field-label inline">Duration (frames)</span>
+                            <input id="tm-duration" class="num" type="number" min="1" step="1" value="50" aria-label="Duration in frames" title="Frames from the start text to the end text">
+                        </div>
+                        <label class="check" title="Morph from the second selected layer to the first instead"><input id="tm-reverse" type="checkbox"> Reverse (end to start)</label>
+                        <label class="check" title="Easy Ease on both keyframes of every path"><input id="tm-ease" type="checkbox"> Easy Ease keyframes</label>
+                        <label class="check" title="Ignore where the end text sits: its outlines are morphed into the start layer's position"><input id="tm-inplace" type="checkbox"> Morph in place</label>
+                        <label class="check" title="Remove the shape layer made from the end text after keying"><input id="tm-delete" type="checkbox" checked> Delete end text outlines</label>
+                        <button id="tm-run" class="primary" title="Create Shapes from Text on both layers, pair each character's contours and key the start outlines' paths into the end text">Morph</button>
                     </div>
                 </section>
 

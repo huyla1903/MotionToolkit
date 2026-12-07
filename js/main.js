@@ -2,7 +2,7 @@
 @title        MotionToolkit panel
 @author       La Gia Huy
 @since        2026-10-30
-@updated      2026-11-13
+@updated      2026-12-07
 @about        MotionToolkit panel logic. Every tool action calls MT.run(command, args) in
               After Effects and shows the returned { ok, warn, message, data } in the status bar.
 */
@@ -498,6 +498,49 @@
         });
     }
 
+    // Layer tab: Text morph. Settings are remembered.
+    function initTextMorph() {
+        var start = $("tm-start");
+        var duration = $("tm-duration");
+        var reverse = $("tm-reverse");
+        var ease = $("tm-ease");
+        var inPlace = $("tm-inplace");
+        var del = $("tm-delete");
+        var saved = uiState.textMorph || {};
+
+        start.value = saved.startFrame !== undefined ? saved.startFrame : 0;
+        duration.value = saved.duration !== undefined ? saved.duration : 50;
+        reverse.checked = saved.reverse === true;
+        ease.checked = saved.ease === true;
+        inPlace.checked = saved.inPlace === true;
+        del.checked = saved.deleteEnd !== false;
+
+        function options() {
+            return {
+                startFrame: start.value === "" ? 0 : Number(start.value),
+                duration: duration.value === "" ? 50 : Number(duration.value),
+                reverse: reverse.checked,
+                ease: ease.checked,
+                inPlace: inPlace.checked,
+                deleteEnd: del.checked
+            };
+        }
+
+        function store() {
+            uiState.textMorph = options();
+            saveState();
+        }
+
+        [start, duration, reverse, ease, inPlace, del].forEach(function (el) {
+            el.addEventListener("change", store);
+        });
+
+        $("tm-run").addEventListener("click", function () {
+            store();
+            run(this, "textMorph.run", [options()]);
+        });
+    }
+
     // Render tab: settings are remembered; notes from the run go to the output box.
     function initRender() {
         var source = $("rq-source");
@@ -691,6 +734,7 @@
     initReplaceItems();
     initRenamer();
     initCopyStyle();
+    initTextMorph();
     initRender();
     loadHost();
 })();
