@@ -154,3 +154,7 @@ Say in the pull request which After Effects version you tested in, or that the c
 ### Submit a pull request
 
 If you'd like to contribute, please fork the repository and open a pull request to the `main` branch.
+
+## License
+
+[MIT](LICENSE). The DM Sans and DM Mono fonts in `fonts/` are under the SIL Open Font License (`fonts/OFL-*.txt`).
