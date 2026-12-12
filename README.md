@@ -8,7 +8,7 @@ The MotionToolkit tools started as separate ScriptUI scripts, opened one at a ti
 
 This extension puts all of them in one dockable panel that follows the After Effects interface brightness, reports results in a status bar instead of popups, and installs with a double-click. Its layout tools set expressions instead of baked values, so layers stay placed when the text, the text box or the comp size changes.
 
-Each section was ported from a standalone script. Only Text Morph's last standalone version is still in [`../_archive/`](../_archive/); the others were removed and are in the git history.
+Each section was ported from a standalone script. The standalone versions are not part of this repository.
 
 | Section | Ported from |
 | --- | --- |
@@ -124,8 +124,6 @@ Never commit the `.p12` certificate or its password.
 
 ### Clone the repo
 
-MotionToolkit lives in the `MotionToolkit` repository:
-
 ```bash
 git clone https://github.com/huyla1903/MotionToolkit.git
 cd MotionToolkit
@@ -139,7 +137,7 @@ Link your working copy into After Effects (this also enables `PlayerDebugMode`):
 powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-Restart After Effects and open **Window > Extensions > MotionToolkit**. After each edit, close and reopen the panel. Host code is ExtendScript (ES3): no `let`/`const`, arrow functions or template literals; see [`../CLAUDE.md`](../CLAUDE.md).
+Restart After Effects and open **Window > Extensions > MotionToolkit**. After each edit, close and reopen the panel. Host code is ExtendScript (ES3): no `let`/`const`, arrow functions or template literals; see [`CLAUDE.md`](CLAUDE.md).
 
 ### Test your changes
 
