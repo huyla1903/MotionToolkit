@@ -2,11 +2,13 @@
 @title        Find and Replace Item Names (host)
 @author       La Gia Huy
 @since        2026-09-25
-@updated      2026-09-25
+@updated      2026-12-16
 @about        Batch renames selected comps and footage items in the Project panel.
               Ported from Find and Replace Item Names_v0.1.1.jsx.
               Rules: line N of the find text pairs with line N of the replace text.
               * and ? in the find text act as wildcards.
+              An optional prefix and suffix are added after the rules (not trimmed,
+              so spaces and underscores are kept).
 */
 
 (function (MT) {
@@ -128,7 +130,7 @@
         return { rules: rules, errors: errors };
     }
 
-    function applyRulesToName(name, rules, matchCase) {
+    function applyRulesToName(name, rules, matchCase, prefix, suffix) {
         var currentName = String(name);
 
         for (var i = 0; i < rules.length; i++) {
@@ -140,11 +142,15 @@
             }
         }
 
-        return currentName;
+        return prefix + currentName + suffix;
     }
 
-    // Shared validation for preview and rename. Returns { items, rules } or { error }.
-    function prepare(findBoxText, replaceBoxText, matchCase) {
+    function optionalText(value) {
+        return value === undefined || value === null ? "" : String(value);
+    }
+
+    // Shared validation for preview and rename. Returns { items, rules, prefix, suffix } or { error }.
+    function prepare(findBoxText, replaceBoxText, matchCase, prefix, suffix) {
         if (!app.project) {
             return { error: U.MSG_NO_PROJECT };
         }
@@ -158,15 +164,17 @@
         if (parsed.errors.length > 0) {
             return { error: "Fix the Find / Replace lines first:\n" + parsed.errors.join("\n") };
         }
-        if (parsed.rules.length === 0) {
-            return { error: "Enter at least one rename rule." };
+        prefix = optionalText(prefix);
+        suffix = optionalText(suffix);
+        if (parsed.rules.length === 0 && prefix === "" && suffix === "") {
+            return { error: "Enter at least one rename rule, a prefix or a suffix." };
         }
 
-        return { items: items, rules: parsed.rules };
+        return { items: items, rules: parsed.rules, prefix: prefix, suffix: suffix };
     }
 
-    N.preview = function (findBoxText, replaceBoxText, matchCase) {
-        var prep = prepare(findBoxText, replaceBoxText, matchCase);
+    N.preview = function (findBoxText, replaceBoxText, matchCase, prefix, suffix) {
+        var prep = prepare(findBoxText, replaceBoxText, matchCase, prefix, suffix);
         if (prep.error) {
             return U.fail(prep.error);
         }
@@ -175,7 +183,7 @@
         var changed = 0;
         for (var i = 0; i < prep.items.length; i++) {
             var oldName = String(prep.items[i].name);
-            var newName = applyRulesToName(oldName, prep.rules, matchCase);
+            var newName = applyRulesToName(oldName, prep.rules, matchCase, prep.prefix, prep.suffix);
             if (newName !== oldName) {
                 changed++;
             }
@@ -192,8 +200,8 @@
         });
     };
 
-    N.rename = function (findBoxText, replaceBoxText, matchCase) {
-        var prep = prepare(findBoxText, replaceBoxText, matchCase);
+    N.rename = function (findBoxText, replaceBoxText, matchCase, prefix, suffix) {
+        var prep = prepare(findBoxText, replaceBoxText, matchCase, prefix, suffix);
         if (prep.error) {
             return U.fail(prep.error);
         }
@@ -205,7 +213,7 @@
         for (var i = 0; i < prep.items.length; i++) {
             var item = prep.items[i];
             var oldName = String(item.name);
-            var newName = applyRulesToName(oldName, prep.rules, matchCase);
+            var newName = applyRulesToName(oldName, prep.rules, matchCase, prep.prefix, prep.suffix);
 
             if (!hasText(newName)) {
                 errors[errors.length] = oldName + ": result would be blank.";
