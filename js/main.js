@@ -426,11 +426,19 @@
     function initRenamer() {
         var findBox = $("rn-find");
         var replaceBox = $("rn-replace");
+        var prefixBox = $("rn-prefix");
+        var suffixBox = $("rn-suffix");
         var matchCase = $("rn-case");
         var output = $("rn-output");
 
+        function args() {
+            return [findBox.value, replaceBox.value, matchCase.checked, prefixBox.value, suffixBox.value];
+        }
+
         findBox.value = uiState.renamerFind || "";
         replaceBox.value = uiState.renamerReplace || "";
+        prefixBox.value = uiState.renamerPrefix || "";
+        suffixBox.value = uiState.renamerSuffix || "";
         findBox.addEventListener("input", function () {
             uiState.renamerFind = findBox.value;
             saveState();
@@ -439,16 +447,24 @@
             uiState.renamerReplace = replaceBox.value;
             saveState();
         });
+        prefixBox.addEventListener("input", function () {
+            uiState.renamerPrefix = prefixBox.value;
+            saveState();
+        });
+        suffixBox.addEventListener("input", function () {
+            uiState.renamerSuffix = suffixBox.value;
+            saveState();
+        });
 
         $("rn-preview").addEventListener("click", function () {
-            run(this, "renamer.preview", [findBox.value, replaceBox.value, matchCase.checked]).then(function (res) {
+            run(this, "renamer.preview", args()).then(function (res) {
                 output.hidden = !(res.ok && res.data);
                 output.textContent = res.ok && res.data ? res.data.lines.join("\n") : "";
             });
         });
 
         $("rn-rename").addEventListener("click", function () {
-            run(this, "renamer.rename", [findBox.value, replaceBox.value, matchCase.checked]).then(function (res) {
+            run(this, "renamer.rename", args()).then(function (res) {
                 if (res.ok) {
                     output.hidden = true;
                 }

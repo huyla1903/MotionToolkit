@@ -145,7 +145,7 @@
                 </div>
 
                 <div class="sub-panel stack" data-sub="names">
-                    <p class="note">Each line in Find pairs with the same line in Replace with. Use <code>*</code> and <code>?</code> in Find as wildcards.</p>
+                    <p class="note">Each line in Find pairs with the same line in Replace with. Use <code>*</code> and <code>?</code> in Find as wildcards. Prefix and Suffix are added after the replacements; leave Find empty to only add them.</p>
                     <div class="grid-2">
                         <label>
                             <div class="field-label">Find</div>
@@ -154,6 +154,16 @@
                         <label>
                             <div class="field-label">Replace with</div>
                             <textarea id="rn-replace" rows="3" wrap="off" spellcheck="false" placeholder="_v02&#10;9x16"></textarea>
+                        </label>
+                    </div>
+                    <div class="grid-2">
+                        <label>
+                            <div class="field-label">Prefix</div>
+                            <input id="rn-prefix" type="text" placeholder="Optional" aria-label="Prefix" spellcheck="false" title="Added to the start of each name after Find / Replace">
+                        </label>
+                        <label>
+                            <div class="field-label">Suffix</div>
+                            <input id="rn-suffix" type="text" placeholder="Optional" aria-label="Suffix" spellcheck="false" title="Added to the end of each name after Find / Replace">
                         </label>
                     </div>
                     <label class="check"><input id="rn-case" type="checkbox" checked> Match case</label>
