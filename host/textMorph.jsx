@@ -2,15 +2,17 @@
 @title        Text Morph (host)
 @author       La Gia Huy
 @since        2026-12-07
-@updated      2026-12-07
+@updated      2026-12-17
 @about        Morphs one text layer into another (e.g. the same word in two fonts).
               Ported from TextMorph_v0.1.2.jsx. The two selected text layers are used in selection
               order (first = start text, second = end text; Reverse swaps them). Runs Create Shapes
-              from Text on both, pairs each character's contours (outer with outer, hole with hole),
+              from Text on both, pairs each character's contours (outer with outer, then hole with
+              hole, but only when the hole stays in the letter group that becomes its letter),
               makes each pair compatible (direction, first vertex, vertex count, by splitting bezier
               segments so neither outline changes) and keys the start outlines layer's paths from
               the start frame over the given number of frames. Unpaired contours shrink to / grow
-              from a point. Layer transforms (incl. parents) are taken into account in 2D only.
+              from a point; an unpaired hole does so inside its own letter, following that letter.
+              Layer transforms (incl. parents) are taken into account in 2D only.
 */
 
 (function (MT) {
@@ -147,12 +149,13 @@
                     pairRes = makeCompatible(a.c, local);
                     jobs.push({ rec: a, sa: pairRes[0], sb: pairRes[1] });
                 } else if (a) {
-                    jobs.push({ rec: a, sa: a.c, sb: collapse(a.c) });
+                    jobs.push({ rec: a, sa: a.c, sb: collapseTo(a.c, mApply(mInv(a.M), pairs[k].pt)) });
                     shrink++;
                 } else {
-                    target = nearestRec(unitsA[u], b);
+                    target = pairs[k].target;
                     local = transformContour(b.L, mInv(target.M));
-                    jobs.push({ rec: null, chain: target.chain, sa: collapse(local), sb: local });
+                    jobs.push({ rec: null, chain: target.chain,
+                        sa: collapseTo(local, mApply(mInv(target.M), pairs[k].pt)), sb: local });
                     grow++;
                 }
             }
@@ -281,7 +284,7 @@
         if (c.v.length < 2) {
             return;
         }
-        rec = { chain: chain, pathIdx: pathGroup.propertyIndex, M: M, c: c };
+        rec = { chain: chain, key: chain.join("/"), pathIdx: pathGroup.propertyIndex, M: M, c: c };
         rec.L = transformContour(c, mMul(toSpace, M));
         info = contourInfo(rec.L);
         rec.area = info.area;
@@ -419,12 +422,76 @@
         return out;
     }
 
-    // Greedy pairing by normalized position + size; outer contours only pair with outer, holes with holes.
+    // Greedy pairing by normalized position + size. Outer contours are paired first. A hole only cuts the
+    // outers of its own shape group (each character group has its own fill), so a hole of A pairs with a
+    // hole of B only when the outer around the B hole is paired with an outer in the A hole's group.
+    // Other holes shrink / grow inside their own letter instead of moving to another one.
+    // Returns [{ a, b }] for pairs, [{ a, pt }] for shrinks (pt: end point in start-layer space) and
+    // [{ b, target, pt }] for grows (target: the A record whose group gets the new path; pt: start point).
     function pairUnit(ua, ub) {
-        var na = normInfo(ua), nb = normInfo(ub), cand = [], i, j, dx, dy, ds, usedA = [], usedB = [], pairs = [], c;
+        var na = normInfo(ua), nb = normInfo(ub), usedA = [], usedB = [], pairs = [], i, j,
+            ownA = [], ownB = [], partA = [], partB = [], growT = [], o, cand;
+
+        for (i = 0; i < ua.length; i++) { ownA.push(ua[i].type < 0 ? ownerOf(ua, i) : -1); }
+        for (j = 0; j < ub.length; j++) { ownB.push(ub[j].type < 0 ? ownerOf(ub, j) : -1); }
+
+        cand = candidates(ua, ub, na, nb, function (ci, cj) {
+            return ua[ci].type > 0 && ub[cj].type > 0;
+        });
+        takeGreedy(cand, usedA, usedB, partA, partB, pairs, ua, ub);
+
+        cand = candidates(ua, ub, na, nb, function (ci, cj) {
+            var ob;
+            if (ua[ci].type > 0 || ub[cj].type > 0) {
+                return false;
+            }
+            ob = ownB[cj];
+            return ob >= 0 && partB[ob] !== undefined && ua[partB[ob]].key === ua[ci].key;
+        });
+        takeGreedy(cand, usedA, usedB, partA, partB, pairs, ua, ub);
+
+        for (i = 0; i < ua.length; i++) {
+            if (usedA[i]) {
+                continue;
+            }
+            o = ownA[i];
+            if (ua[i].type > 0 || o < 0) {
+                pairs.push({ a: ua[i], b: null, pt: bbCenter(ua[i].bb) });
+            } else if (partA[o] !== undefined) { // its letter morphs: shrink to the matching spot in the new letter
+                pairs.push({ a: ua[i], b: null, pt: mapPoint(bbCenter(ua[i].bb), ua[o].bb, ub[partA[o]].bb) });
+            } else { // its letter shrinks: shrink to the same point
+                pairs.push({ a: ua[i], b: null, pt: bbCenter(ua[o].bb) });
+            }
+        }
+        // Outers first, so a hole can use the group its growing outer was given.
+        for (j = 0; j < ub.length; j++) {
+            if (!usedB[j] && ub[j].type > 0) {
+                growT[j] = nearestRec(ua, ub[j]);
+                pairs.push({ a: null, b: ub[j], target: growT[j], pt: bbCenter(ub[j].bb) });
+            }
+        }
+        for (j = 0; j < ub.length; j++) {
+            if (usedB[j] || ub[j].type > 0) {
+                continue;
+            }
+            o = ownB[j];
+            if (o >= 0 && partB[o] !== undefined) { // grow inside the letter that becomes its letter
+                pairs.push({ a: null, b: ub[j], target: ua[partB[o]],
+                    pt: mapPoint(bbCenter(ub[j].bb), ub[o].bb, ua[partB[o]].bb) });
+            } else if (o >= 0) { // its letter grows too: same group, same point
+                pairs.push({ a: null, b: ub[j], target: growT[o], pt: bbCenter(ub[o].bb) });
+            } else {
+                pairs.push({ a: null, b: ub[j], target: nearestRec(ua, ub[j]), pt: bbCenter(ub[j].bb) });
+            }
+        }
+        return pairs;
+    }
+
+    function candidates(ua, ub, na, nb, allowed) {
+        var cand = [], i, j, dx, dy, ds;
         for (i = 0; i < ua.length; i++) {
             for (j = 0; j < ub.length; j++) {
-                if (ua[i].type !== ub[j].type) {
+                if (!allowed(i, j)) {
                     continue;
                 }
                 dx = na[i].x - nb[j].x;
@@ -434,24 +501,59 @@
             }
         }
         cand.sort(function (p, q) { return p.cost - q.cost; });
+        return cand;
+    }
+
+    function takeGreedy(cand, usedA, usedB, partA, partB, pairs, ua, ub) {
+        var c, i, j;
         for (c = 0; c < cand.length; c++) {
-            if (!usedA[cand[c].i] && !usedB[cand[c].j]) {
-                usedA[cand[c].i] = true;
-                usedB[cand[c].j] = true;
-                pairs.push({ a: ua[cand[c].i], b: ub[cand[c].j] });
+            i = cand[c].i;
+            j = cand[c].j;
+            if (!usedA[i] && !usedB[j]) {
+                usedA[i] = true;
+                usedB[j] = true;
+                partA[i] = j;
+                partB[j] = i;
+                pairs.push({ a: ua[i], b: ub[j] });
             }
         }
-        for (i = 0; i < ua.length; i++) {
-            if (!usedA[i]) {
-                pairs.push({ a: ua[i], b: null });
+    }
+
+    // Index of the outer contour a hole sits in: the smallest outer of the same shape group whose box
+    // contains the hole's centre, else the nearest outer of that group, else -1.
+    function ownerOf(recs, h) {
+        var hc = bbCenter(recs[h].bb), best = -1, bestA = Infinity, near = -1, nearD = Infinity, r, bb, a, dx, dy, d;
+        for (r = 0; r < recs.length; r++) {
+            if (recs[r].type < 0 || recs[r].key !== recs[h].key) {
+                continue;
+            }
+            bb = recs[r].bb;
+            a = Math.abs(recs[r].area);
+            if (hc[0] >= bb.x0 && hc[0] <= bb.x1 && hc[1] >= bb.y0 && hc[1] <= bb.y1 && a < bestA) {
+                bestA = a;
+                best = r;
+            }
+            dx = bbCenter(bb)[0] - hc[0];
+            dy = bbCenter(bb)[1] - hc[1];
+            d = dx * dx + dy * dy;
+            if (d < nearD) {
+                nearD = d;
+                near = r;
             }
         }
-        for (j = 0; j < ub.length; j++) {
-            if (!usedB[j]) {
-                pairs.push({ a: null, b: ub[j] });
-            }
-        }
-        return pairs;
+        return best >= 0 ? best : near;
+    }
+
+    function bbCenter(bb) {
+        return [(bb.x0 + bb.x1) / 2, (bb.y0 + bb.y1) / 2];
+    }
+
+    // The point at the same relative position in box "to" as p has in box "from".
+    function mapPoint(p, from, to) {
+        var w = from.x1 - from.x0, h = from.y1 - from.y0, u, v;
+        u = w > 1e-6 ? (p[0] - from.x0) / w : 0.5;
+        v = h > 1e-6 ? (p[1] - from.y0) / h : 0.5;
+        return [to.x0 + u * (to.x1 - to.x0), to.y0 + v * (to.y1 - to.y0)];
     }
 
     function nearestRec(recs, b) {
@@ -674,12 +776,11 @@
         return out;
     }
 
-    // All vertices at the contour's centre (a contour with no partner shrinks to / grows from here).
-    function collapse(c) {
-        var bb = contourInfo(c).bb, cx = (bb.x0 + bb.x1) / 2, cy = (bb.y0 + bb.y1) / 2,
-            out = { v: [], i: [], o: [], closed: c.closed }, k;
+    // All vertices at point p (a contour with no partner shrinks to / grows from here).
+    function collapseTo(c, p) {
+        var out = { v: [], i: [], o: [], closed: c.closed }, k;
         for (k = 0; k < c.v.length; k++) {
-            out.v.push([cx, cy]);
+            out.v.push([p[0], p[1]]);
             out.i.push([0, 0]);
             out.o.push([0, 0]);
         }
