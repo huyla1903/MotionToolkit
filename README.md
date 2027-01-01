@@ -69,6 +69,9 @@ The panel is laid out for 320px and wider: tabs on a left rail. Narrower, the ra
 Most layout tools set Anchor Point/Position expressions (in `host/expression.jsx`), so the layer stays placed when the text, the text box or the comp size changes.
 
 - **Center anchor**: anchor and position at the centre of the layer's `sourceRectAtTime` box.
+- **New comp** (Comp tab, `host/newComp.jsx`, templates in `js/templates.js`): creates one comp per ticked format of a template: SoMe, Paid Media (Meta), Google Performance Max, YouTube, TikTok, LinkedIn, Pinterest, Snapchat, X and digital screens. The length is 6, 10, 15, 20, 30 or 60 seconds, a custom value, or that of the footage selected in the Project panel (the longest item, with its frame rate). Names are `<name>_<template>_<ratio>_<length>`, with `_v2`, `_v3`, ... when taken.
+  - The unsafe area is drawn as a locked guide shape layer at 25% opacity that follows comp size changes and does not render. It has a `Bypass` marker, so Auto scale leaves it alone, and Adapt removes it from the sizes it makes.
+  - Zones published by the platform: Performance Max and YouTube (measured from Google's overlay files), Meta 9x16 (14% top, 35% bottom, 6% sides), Pinterest 9x16 (Idea ads). SoMe 9x16 is the social template Adapt uses. TikTok and Snapchat come from third-party guides, so check them against the platform's own template. The other formats have no published zone and get a general margin of 5% of the short side. The panel shows the source under the formats.
 - **Adapt** (Comp tab, `host/adapt.jsx`): duplicates the master comps selected in the Project panel at each ticked size (1x1, 4x5, 9x16) and custom size (`1200x628, 1080x1620`). Names follow the master: `1920x1080` and `16x9` tokens become the new size and ratio, otherwise the size is appended. Adapted layers read text, position and scale live from the master through expressions, one rule per layer, chosen automatically and written to the layer comment:
   - `nest`: a full-frame precomp with the master's aspect ratio gets its own adapted copy (e.g. `1080x1920 - Logo Crash with Blur`), so adjustment layers inside still cover the frame. Collapsed precomps and adjustment layers get no effect added, because any effect on a collapsed precomp stops its adjustment layers from reaching the layers below.
   - `cover`: footage and full-frame solids fill the frame, keep the master's zoom and moves, and never show the edge. `fit`: other full-frame precomps fit inside.
@@ -95,6 +98,7 @@ index.html          panel markup: a rail of tabs, each a .tab-panel of sections 
 css/style.css       styling; follows the AE interface brightness
 fonts/              DM Sans and DM Mono (SIL Open Font License)
 js/cep.js           tiny CSInterface replacement (evalScript, paths, theme)
+js/templates.js     formats and safe zones offered by New comp
 js/main.js          UI wiring; calls MT.run("module.fn", [args]) in AE
 host/main.jsx       loads the host modules and defines MT.run
 host/*.jsx          one ExtendScript module per tool

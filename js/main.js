@@ -2,7 +2,7 @@
 @title        MotionToolkit panel
 @author       La Gia Huy
 @since        2026-10-30
-@updated      2026-12-07
+@updated      2027-01-01
 @about        MotionToolkit panel logic. Every tool action calls MT.run(command, args) in
               After Effects and shows the returned { ok, warn, message, data } in the status bar.
 */
@@ -259,6 +259,123 @@
                 var args = btn.hasAttribute("data-args") ? JSON.parse(btn.getAttribute("data-args")) : [];
                 run(btn, btn.getAttribute("data-cmd"), args);
             });
+        });
+    }
+
+    // Comp tab: New comp. The templates come from js/templates.js; settings are remembered,
+    // the ticked formats per template.
+    function initNewComp() {
+        var templates = window.COMP_TEMPLATES;
+        var group = $("nc-group");
+        var formats = $("nc-formats");
+        var length = $("nc-length");
+        var custom = $("nc-custom");
+        var fps = $("nc-fps");
+        var name = $("nc-name");
+        var saved = uiState.newComp || {};
+        var ticked = saved.ticked || {};
+
+        function current() {
+            return templates.filter(function (t) { return t.id === group.value; })[0];
+        }
+
+        function isTicked(template, format) {
+            return !ticked[template.id] || ticked[template.id].indexOf(format.format) >= 0;
+        }
+
+        function store() {
+            uiState.newComp = {
+                group: group.value,
+                ticked: ticked,
+                length: length.value,
+                custom: custom.value,
+                fps: fps.value,
+                name: name.value
+            };
+            saveState();
+            $("nc-custom-box").hidden = length.value !== "custom";
+        }
+
+        // One checkbox per format, and one note line per safe zone source.
+        function showFormats() {
+            var template = current();
+            var sources = [];
+            var bySource = {};
+
+            formats.textContent = "";
+            template.formats.forEach(function (f) {
+                var label = document.createElement("label");
+                var box = document.createElement("input");
+                label.className = "check";
+                label.title = f.w + "x" + f.h + ". Safe zone: " + f.source;
+                box.type = "checkbox";
+                box.checked = isTicked(template, f);
+                box.addEventListener("change", function () {
+                    ticked[template.id] = template.formats.filter(function (other) {
+                        return other === f ? box.checked : isTicked(template, other);
+                    }).map(function (other) { return other.format; });
+                    store();
+                });
+                label.appendChild(box);
+                label.appendChild(document.createTextNode(" " + f.format));
+                formats.appendChild(label);
+
+                if (!bySource[f.source]) {
+                    bySource[f.source] = [];
+                    sources.push(f.source);
+                }
+                bySource[f.source].push(f.format);
+            });
+            $("nc-zones").textContent = "Safe zone: " + sources.map(function (source) {
+                return bySource[source].join(", ") + " " + source;
+            }).join("; ") + ".";
+        }
+
+        templates.forEach(function (t) {
+            var opt = document.createElement("option");
+            opt.value = t.id;
+            opt.textContent = t.label;
+            group.appendChild(opt);
+        });
+        group.value = saved.group || templates[0].id;
+        if (!current()) {
+            group.value = templates[0].id;
+        }
+        length.value = saved.length || "15";
+        if (!length.value) {
+            length.value = "15";
+        }
+        custom.value = saved.custom !== undefined ? saved.custom : 45;
+        fps.value = saved.fps !== undefined ? saved.fps : 25;
+        name.value = saved.name || "";
+        showFormats();
+        store();
+
+        group.addEventListener("change", function () {
+            showFormats();
+            store();
+        });
+        [length, custom, fps, name].forEach(function (el) {
+            el.addEventListener("change", store);
+        });
+
+        $("nc-run").addEventListener("click", function () {
+            var template = current();
+            var list = template.formats.filter(function (f) {
+                return isTicked(template, f);
+            }).map(function (f) {
+                return {
+                    token: template.token, label: template.label, format: f.format,
+                    w: f.w, h: f.h, zone: f.zone, source: f.source
+                };
+            });
+
+            store();
+            run(this, "newComp.run", [list, {
+                seconds: length.value === "footage" ? "footage" : Number(length.value === "custom" ? custom.value : length.value),
+                fps: Number(fps.value),
+                name: name.value
+            }]);
         });
     }
 
@@ -744,6 +861,7 @@
     initSubTabs();
     initFolds();
     initCommandButtons();
+    initNewComp();
     initAdapt();
     initFindReplace();
     initCleanup();

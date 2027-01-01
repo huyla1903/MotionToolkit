@@ -2,7 +2,7 @@
 @title        Adapt (host)
 @author       La Gia Huy
 @since        2026-11-10
-@updated      2026-12-02
+@updated      2027-01-01
 @about        Adapt comps: makes 1x1, 4x5, 9x16 or custom sizes of the master comps selected
               in the Project panel. Each size is a duplicate whose layers read their text,
               position and scale live from the master through expressions, one rule per layer:
@@ -305,6 +305,9 @@
                 note(r, name + " / " + layerName + ": " + e.toString() + (e.line ? " (line " + e.line + ")" : ""));
             }
         }
+        // After the loop, which needs the master's layer order: a New comp guide only fits the
+        // format it was drawn for.
+        MT.safeGuide.removeTemplateGuides(comp);
         if (isTop && ctx.safe) {
             addSafeGuide(comp);
         }
@@ -315,51 +318,16 @@
         return Math.abs(W / H - 9 / 16) <= 9 / 16 * 0.01;
     }
 
-    // Adds the 9x16 safe zone as one locked guide shape layer on top (guide layers do not
-    // render): a white frame with the safe zone cut out (even-odd fill), drawn in comp
-    // coordinates by expressions, so it follows comp size changes.
+    // Adds the 9x16 safe zone as one locked guide shape layer on top.
     function addSafeGuide(comp) {
-        var s = SAFE_9X16, layer, group, items, frame, zone, fill, tr;
-
-        layer = comp.layers.addShape();
-        layer.name = SAFE_GUIDE_NAME;
-
-        group = layer.property("ADBE Root Vectors Group").addProperty("ADBE Vector Group");
-        group.name = "Unsafe area";
-        items = group.property("ADBE Vectors Group");
-
-        frame = items.addProperty("ADBE Vector Shape - Rect");
-        frame.name = "Frame";
-        frame.property("ADBE Vector Rect Size").expression = "[thisComp.width, thisComp.height];";
-        frame.property("ADBE Vector Rect Position").expression = "[thisComp.width / 2, thisComp.height / 2];";
-
-        zone = items.addProperty("ADBE Vector Shape - Group");
-        zone.name = "Safe zone";
-        zone.property("ADBE Vector Shape").expression = [
-            "// 9x16 safe zone: main area x " + round4(s.l) + "-" + round4(s.r) + ", y " + round4(s.t) + "-" + round4(s.b) +
-                " of the frame; the top band reaches x " + round4(s.bandR) + ".",
-            "var W = thisComp.width, H = thisComp.height;",
-            "createPath([[W * " + s.l + ", H * " + s.t + "], [W * " + s.bandR + ", H * " + s.t + "], " +
-                "[W * " + s.bandR + ", H * " + s.bandB + "], [W * " + s.r + ", H * " + s.bandB + "], " +
-                "[W * " + s.r + ", H * " + s.b + "], [W * " + s.l + ", H * " + s.b + "]], [], [], true);"
-        ].join("\n");
-
-        fill = items.addProperty("ADBE Vector Graphic - Fill");
-        fill.property("ADBE Vector Fill Color").setValue([1, 1, 1]);
-        fill.property("ADBE Vector Fill Rule").setValue(2); // even-odd: the safe zone is a hole
-
-        tr = layer.property("ADBE Transform Group");
-        tr.property("ADBE Anchor Point").setValue([0, 0]);
-        tr.property("ADBE Position").expression = "[0, 0];";
-        tr.property("ADBE Opacity").setValue(40);
-
-        layer.guideLayer = true;
-        layer.comment = "adapt:guide";
-        layer.locked = true;
-    }
-
-    function round4(v) {
-        return Math.round(v * 10000) / 10000;
+        var s = SAFE_9X16;
+        MT.safeGuide.add(comp, {
+            name: SAFE_GUIDE_NAME,
+            comment: "adapt:guide",
+            opacity: 40,
+            points: [[s.l, s.t], [s.bandR, s.t], [s.bandR, s.bandB], [s.r, s.bandB], [s.r, s.b], [s.l, s.b]],
+            note: "9x16 safe zone: the main area, plus a top band that reaches further right."
+        });
     }
 
     // From Duplicate Comp: renames "AxB" tokens (x, :, or "by" separators) only when they
