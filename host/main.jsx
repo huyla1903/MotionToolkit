@@ -1,9 +1,9 @@
 /*
 @title        MotionToolkit host
-@version      0.11.2
+@version      0.12.0
 @author       La Gia Huy
 @since        2026-10-30
-@updated      2026-12-17
+@updated      2027-01-01
 @engine       ExtendScript (ECMA-262 3rd ed)
 @target       After Effects 2022 (22.0)+
 @about        Entry point loaded by the MotionToolkit CEP panel. Loads every tool module
@@ -17,6 +17,8 @@ $.global.MT = {};
     var MODULES = [
         "util.jsx",
         "expression.jsx",
+        "safeGuide.jsx",
+        "newComp.jsx",
         "adapt.jsx",
         "findReplaceExpressions.jsx",
         "cleanup.jsx",

@@ -9,7 +9,7 @@
     <div class="shell">
         <nav class="rail" role="tablist" aria-label="Tools" aria-orientation="vertical">
             <button class="rail-entry" role="tab" data-tab="project" title="Clean up the project and swap items">Project</button>
-            <button class="rail-entry" role="tab" data-tab="comp" title="Adapt a master comp to other sizes">Comp</button>
+            <button class="rail-entry" role="tab" data-tab="comp" title="Create comps from format templates and adapt a master comp to other sizes">Comp</button>
             <button class="rail-entry" role="tab" data-tab="layer" title="One-click actions on the active comp and its layers">Layer</button>
             <button class="rail-entry" role="tab" data-tab="find" title="Find and replace in expressions and item names">Find</button>
             <button class="rail-entry" role="tab" data-tab="render" title="Add comps to the render queue or Media Encoder">Render</button>
@@ -94,8 +94,35 @@
                 </section>
             </div>
 
-            <!-- Comp: one tool, so no panel around it -->
+            <!-- Comp: new comps from templates, then Adapt -->
             <div class="tab-panel" data-tab="comp" role="tabpanel">
+                <section class="section plain stack">
+                    <h3 class="section-title">New comp <span class="hint">from a format template</span></h3>
+                    <select id="nc-group" aria-label="Template"></select>
+                    <div id="nc-formats" class="grid-3"></div>
+                    <p id="nc-zones" class="note"></p>
+                    <select id="nc-length" aria-label="Length" title="Selected footage: the longest item selected in the Project panel; its frame rate is used too">
+                        <option value="footage">Length of the selected footage</option>
+                        <option value="6">6 seconds</option>
+                        <option value="10">10 seconds</option>
+                        <option value="15">15 seconds</option>
+                        <option value="20">20 seconds</option>
+                        <option value="30">30 seconds</option>
+                        <option value="60">60 seconds</option>
+                        <option value="custom">Custom length</option>
+                    </select>
+                    <div id="nc-custom-box" class="row">
+                        <span class="field-label inline">Length (seconds)</span>
+                        <input id="nc-custom" class="num" type="number" min="0.1" step="any" value="45" aria-label="Length in seconds">
+                    </div>
+                    <div class="row">
+                        <span class="field-label inline">Frame rate</span>
+                        <input id="nc-fps" class="num" type="number" min="1" max="99" step="any" value="25" aria-label="Frame rate" title="Not used when the length comes from footage that has its own frame rate">
+                    </div>
+                    <input id="nc-name" type="text" placeholder="Name (optional)" aria-label="Name" spellcheck="false" title="Put before the template name, e.g. Name_TikTok_9x16_15s">
+                    <button id="nc-run" class="primary" title="Create one comp per ticked format, with the unsafe area as a locked guide shape layer at 25% opacity">Create comps</button>
+                </section>
+
                 <section class="section plain stack">
                     <h3 class="section-title">Adapt comp <span class="hint">masters selected in Project panel</span></h3>
                     <div class="grid-3">
@@ -272,6 +299,7 @@
     </footer>
 
     <script src="js/cep.js"></script>
+    <script src="js/templates.js"></script>
     <script src="js/main.js"></script>
 </body>
 </html>
